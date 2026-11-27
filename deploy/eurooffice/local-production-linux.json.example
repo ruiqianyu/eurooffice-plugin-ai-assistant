@@ -1,0 +1,23 @@
+{
+  "aiSettings": {
+    "version": 3,
+    "timeout": "5m",
+    "providers": {
+      "otari": {
+        "name": "otari",
+        "url": "http://otari:8000/api/v1",
+        "key": "tk-REPLACE_WITH_EUROOFFICE_GATEWAY_KEY"
+      }
+    },
+    "models": [
+      {
+        "id": "office-assistant",
+        "name": "Office assistant",
+        "provider": "otari"
+      }
+    ],
+    "actions": {
+      "eoaiAssistant": { "model": "office-assistant" }
+    }
+  }
+}

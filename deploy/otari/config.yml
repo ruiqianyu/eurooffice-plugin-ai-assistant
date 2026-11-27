@@ -1,0 +1,37 @@
+# Otari configuration for the Euro-Office AI Assistant.
+# Secrets come from .env (see .env.example); never put them in this file.
+host: "0.0.0.0"
+port: 8000
+master_key: ${OTARI_MASTER_KEY}
+
+# Prices for budgets and usage reports come from Otari's bundled catalogue.
+# require_pricing is off for the proof of concept so an uncatalogued model is
+# not refused; turn it on (with explicit `pricing:`) before billing customers.
+default_pricing: true
+require_pricing: false
+
+providers:
+  # Proof-of-concept vendor. Later: a self-hosted, OpenAI-compatible model
+  # server in Canada, added as another provider, e.g.
+  #   canada_llm:
+  #     provider_type: openai
+  #     api_base: "https://llm.internal.example.ca/v1"
+  #     api_key: ${CANADA_LLM_KEY}
+  together:
+    api_key: ${TOGETHER_API_KEY}
+
+# Callers ask for this stable name; switching vendors means editing only here.
+aliases:
+  office-assistant: ${OFFICE_ASSISTANT_MODEL}
+
+budgets:
+  office-monthly: {max_budget: 50, reset_alignment: calendar_month}
+
+api_keys:
+  # Used by the Euro-Office document server's AI proxy. In production, issue
+  # one key per customer (tenant) so usage and budgets are tracked per customer.
+  eurooffice-poc:
+    secret: ${EUROOFFICE_GATEWAY_KEY}
+    user_id: eurooffice-poc
+    is_service_key: true
+    ceiling: office-monthly

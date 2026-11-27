@@ -1,0 +1,116 @@
+/*
+ * Euro-Office AI Assistant: editor bridge.
+ * Copyright (C) 2026 the eurooffice-plugin-ai-assistant contributors.
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * Reads a compact description of the open document (to give the model
+ * context) and runs model-written Document Builder scripts inside the editor.
+ */
+(function (window) {
+  "use strict";
+
+  var MAX_ROWS = 120;
+  var MAX_COLS = 30;
+  var MAX_TEXT = 15000;
+
+  // Each reader is source text evaluated inside the editor, where the
+  // global `Api` is the Document Builder API. It must return a JSON string.
+  var READERS = {
+    cell:
+      "(function(){" +
+      "var out={};" +
+      "try{" +
+      "var ws=Api.GetActiveSheet();out.activeSheet=ws.GetName();" +
+      "out.sheets=Api.GetSheets().map(function(s){return s.GetName();});" +
+      "try{var sel=Api.GetSelection();out.selection=sel?sel.GetAddress(false,false,'xlA1',false):null;}catch(e){}" +
+      "var used=ws.GetUsedRange();out.usedRange=used.GetAddress(false,false,'xlA1',false);" +
+      "var rows=used.GetRowsCount?used.GetRowsCount():0,cols=used.GetColumnsCount?used.GetColumnsCount():0;" +
+      "out.size={rows:rows,cols:cols};" +
+      "var r=Math.min(rows||1," + MAX_ROWS + "),c=Math.min(cols||1," + MAX_COLS + ");" +
+      "var cells=[];" +
+      "for(var i=0;i<r;i++){var line=[];for(var j=0;j<c;j++){" +
+      "var cell=used.GetCells(i+1,j+1);var f='';try{f=cell.GetFormula();}catch(e){}" +
+      "var v=cell.GetValue();line.push(f&&String(f).charAt(0)==='='?f:v);}" +
+      "cells.push(line);}" +
+      "out.cells=cells;out.truncated=(rows>r||cols>c);" +
+      "}catch(e){out.error=String(e);}" +
+      "return JSON.stringify(out);})()",
+
+    word:
+      "(function(){" +
+      "var out={};" +
+      "try{" +
+      "var d=Api.GetDocument();var n=d.GetElementsCount();out.elements=n;" +
+      "var parts=[],len=0;" +
+      "for(var i=0;i<n&&len<" + MAX_TEXT + ";i++){var e=d.GetElement(i);var t='';" +
+      "try{t=e.GetText?e.GetText():'['+(e.GetClassType?e.GetClassType():'element')+']';}catch(x){t='[element]';}" +
+      "parts.push(i+': '+t);len+=t.length;}" +
+      "out.text=parts.join('\\n');out.truncated=(len>=" + MAX_TEXT + ");" +
+      "try{var r=d.GetRangeBySelect();out.selection=r?r.GetText():'';}catch(x){out.selection='';}" +
+      "}catch(e){out.error=String(e);}" +
+      "return JSON.stringify(out);})()",
+
+    slide:
+      "(function(){" +
+      "var out={};" +
+      "try{" +
+      "var p=Api.GetPresentation();var n=p.GetSlidesCount();out.slideCount=n;" +
+      "try{out.currentSlide=p.GetCurSlideIndex();}catch(e){}" +
+      "try{out.size={width:p.GetWidth(),height:p.GetHeight()};}catch(e){}" +
+      "var slides=[];" +
+      "for(var i=0;i<n&&i<40;i++){var s=p.GetSlideByIndex(i);var texts=[];" +
+      "var shapes=s.GetAllShapes?s.GetAllShapes():[];" +
+      "for(var j=0;j<shapes.length;j++){try{var c=shapes[j].GetDocContent();if(!c)continue;var t=[];" +
+      "for(var k=0;k<c.GetElementsCount();k++){var el=c.GetElement(k);if(el.GetText)t.push(el.GetText());}" +
+      "texts.push(t.join(' / '));}catch(x){}}" +
+      "slides.push({index:i,shapes:shapes.length,texts:texts});}" +
+      "out.slides=slides;" +
+      "}catch(e){out.error=String(e);}" +
+      "return JSON.stringify(out);})()"
+  };
+
+  function runInEditor(code, recalculate) {
+    return new Promise(function (resolve) {
+      var plugin = window.Asc.plugin;
+      plugin.info.recalculate = recalculate !== false;
+      plugin.executeCommand("command", code, function (result) {
+        resolve(result);
+      });
+    });
+  }
+
+  function parse(result) {
+    if (typeof result !== "string") return { error: "No result returned by the editor" };
+    try { return JSON.parse(result); } catch (e) { return { error: "Unparseable editor result" }; }
+  }
+
+  /** A compact JSON description of the open document. */
+  function readContext(editorType) {
+    var reader = READERS[editorType];
+    if (!reader) return Promise.resolve({ error: "Unsupported editor: " + editorType });
+    return runInEditor(reader, false).then(parse);
+  }
+
+  /**
+   * Runs a model-written script body. Exceptions are caught inside the editor
+   * and reported back so the model can correct itself.
+   */
+  function applyScript(script) {
+    var wrapped =
+      "(function(){try{" +
+      "(function(){\n" + script + "\n})();" +
+      "return JSON.stringify({ok:true});" +
+      "}catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e),stack:String(e&&e.stack||'').split('\\n').slice(0,3).join(' | ')});}" +
+      "})()";
+    return runInEditor(wrapped, true).then(function (result) {
+      if (result === undefined) {
+        // The editor refused the script (syntax error, or a long action was running).
+        return { ok: false, error: "The editor did not run the script (likely a JavaScript syntax error)." };
+      }
+      return parse(result);
+    });
+  }
+
+  window.EOAI = window.EOAI || {};
+  window.EOAI.editor = { readContext: readContext, applyScript: applyScript, _readers: READERS };
+})(window);

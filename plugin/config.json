@@ -1,0 +1,22 @@
+{
+  "name": "AI Assistant",
+  "nameLocale": {},
+  "guid": "asc.{07354CA4-28FF-44B2-AC70-8E040074A0DE}",
+  "version": "0.1.0",
+  "minVersion": "9.2.0",
+  "baseUrl": "",
+  "variations": [
+    {
+      "description": "Create and edit spreadsheets, documents and presentations by chatting with an AI model",
+      "url": "index.html",
+      "icons": ["resources/icon.png", "resources/icon@2x.png"],
+      "isViewer": false,
+      "EditorsSupport": ["word", "cell", "slide"],
+      "type": "panelRight",
+      "initDataType": "none",
+      "initData": "",
+      "buttons": [],
+      "events": ["onAIPluginSettings"]
+    }
+  ]
+}

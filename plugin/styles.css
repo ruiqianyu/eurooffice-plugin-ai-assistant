@@ -1,0 +1,73 @@
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 12px;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  gap: 8px;
+}
+
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg {
+  padding: 6px 8px;
+  border-radius: 4px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.msg.user { align-self: flex-end; max-width: 90%; background: rgba(64, 110, 190, 0.15); }
+.msg.assistant { background: rgba(127, 127, 127, 0.10); }
+.msg.system { opacity: 0.75; font-size: 11px; }
+.msg.error { background: rgba(200, 50, 50, 0.12); }
+.msg.applied { font-size: 11px; opacity: 0.8; }
+
+.msg pre {
+  margin: 6px 0 0;
+  padding: 6px;
+  max-height: 220px;
+  overflow: auto;
+  font-family: Menlo, Consolas, monospace;
+  font-size: 11px;
+  background: rgba(127, 127, 127, 0.12);
+  border-radius: 3px;
+  white-space: pre;
+}
+
+.msg .actions { margin-top: 6px; display: flex; gap: 6px; }
+
+#composer { display: flex; flex-direction: column; gap: 6px; }
+
+#input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  padding: 6px;
+  border: 1px solid #cfcfcf;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+}
+
+#controls { display: flex; align-items: center; gap: 6px; }
+#controls .toggle { flex: 1; display: flex; align-items: center; gap: 4px; font-size: 11px; }
+
+button { padding: 0 10px; }
+button[disabled] { opacity: 0.5; cursor: default; }
+
+#status { font-size: 11px; min-height: 14px; opacity: 0.75; }

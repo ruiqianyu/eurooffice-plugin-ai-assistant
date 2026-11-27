@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AI Assistant</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/plugins.js"></script>
+  <script src="scripts/prompts.js"></script>
+  <script src="scripts/editor.js"></script>
+  <script src="scripts/llm.js"></script>
+  <script src="scripts/app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div id="messages" aria-live="polite">
+      <div class="msg system" id="welcome">
+        Ask me to create or change things in this file, e.g.
+        <em>"Create a monthly budget with a chart"</em> or
+        <em>"Add a total row and format the numbers as currency"</em>.
+      </div>
+    </div>
+    <div id="composer">
+      <textarea id="input" rows="3" placeholder="Ask the AI…"></textarea>
+      <div id="controls">
+        <label class="toggle" title="Show the generated script and wait for your approval before it runs">
+          <input type="checkbox" id="review"> Review before applying
+        </label>
+        <button id="clear" class="btn-text-default" title="Start a new conversation">New chat</button>
+        <button id="send" class="btn-text-default submit primary">Send</button>
+      </div>
+      <div id="status"></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+AI Assistant plugin for Euro-Office
+Copyright (C) 2026 the eurooffice-plugin-ai-assistant contributors.
+Licensed under the GNU Affero General Public License v3.0 or later (see LICENSE).
+
+This product includes third-party software:
+
+plugin/vendor/plugins.js
+  Editor plugin SDK, (c) Copyright Ascensio System SIA 2021.
+  Licensed under the Apache License, Version 2.0:
+  http://www.apache.org/licenses/LICENSE-2.0
+  Obtained from https://github.com/euro-office/plugins (sdkjs-plugins/v1/plugins.js),
+  unmodified. Its original license header is retained in the file.
