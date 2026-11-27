@@ -87,6 +87,29 @@ Mount the file read-only:
 The document server loads this file on top of its default configuration. Recreate the container
 to apply it. The plugin uses the model in `aiSettings.actions.eoaiAssistant`.
 
+### 3. Reverse proxy (recommended)
+
+The document server marks everything under `sdkjs-plugins/` as `Cache-Control: immutable` for a
+year, so browsers never fetch a newer version of the plugin. If you update the plugin, serve its
+folder with `no-cache` from your reverse proxy, and don't buffer `/ai-proxy` so replies stream.
+For nginx in front of the document server:
+
+```nginx
+location ~ ^(/[\d]+\.[\d]+\.[\d]+[.-][\w]+)?/sdkjs-plugins/ai-assistant/ {
+    proxy_pass http://documentserver;
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-cache" always;
+}
+
+location ~ ^(/[\d]+\.[\d]+\.[\d]+[.-][\w]+)?/ai-proxy {
+    proxy_pass http://documentserver;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+}
+```
+
+Browsers that already cached an older version have to clear their cache for the office site once.
+
 ## Development
 
 The plugin is plain JavaScript with no build step. Edit the files in `plugin/`, then reload the
