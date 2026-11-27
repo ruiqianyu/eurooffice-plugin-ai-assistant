@@ -103,11 +103,9 @@
       if (phase === "reading") return bubble.set("", null, "Reading the file…");
       if (phase === "thinking") return bubble.set("", null, "Thinking… " + seconds());
       var parts = splitReply(latest);
-      if (parts.code === null) return bubble.set(parts.text, null, null);
-      if (parts.closed) return bubble.set(parts.text, el.review.checked ? parts.code : null, null);
+      if (parts.code === null || parts.closed) return bubble.set(parts.text, null, null);
       var lines = parts.code.split("\n").length;
-      bubble.set(parts.text, el.review.checked ? parts.code : null,
-                 "Writing the script… " + lines + (lines === 1 ? " line" : " lines"));
+      bubble.set(parts.text, null, "Preparing the change… " + lines + (lines === 1 ? " line" : " lines"));
     }
 
     render();
@@ -131,23 +129,59 @@
     });
   }
 
-  function askApproval(bubble) {
+  /** Shows Keep / Undo under a reply whose change is already visible in the file. */
+  function askKeep(bubble) {
     return new Promise(function (resolve) {
       var bar = document.createElement("div");
       bar.className = "actions";
-      var ok = document.createElement("button");
-      ok.className = "btn-text-default submit primary";
-      ok.textContent = "Apply";
-      var no = document.createElement("button");
-      no.className = "btn-text-default";
-      no.textContent = "Discard";
-      ok.onclick = function () { bar.remove(); resolve(true); };
-      no.onclick = function () { bar.remove(); resolve(false); };
-      bar.appendChild(ok);
-      bar.appendChild(no);
+      var hint = document.createElement("span");
+      hint.className = "hint";
+      hint.textContent = "Keep this change?";
+      var keep = document.createElement("button");
+      keep.className = "btn-text-default submit primary";
+      keep.textContent = "Keep";
+      var undo = document.createElement("button");
+      undo.className = "btn-text-default";
+      undo.textContent = "Undo";
+      function choose(value) { bar.remove(); state.decide = null; el.send.disabled = !state.ready; resolve(value); }
+      keep.onclick = function () { choose(true); };
+      undo.onclick = function () { choose(false); };
+      // Lets the panel resolve a pending decision (e.g. when it is closed).
+      state.decide = choose;
+      el.send.disabled = true;
+      bar.appendChild(hint);
+      bar.appendChild(keep);
+      bar.appendChild(undo);
       bubble.el.appendChild(bar);
       scrollDown();
+      keep.focus();
     });
+  }
+
+  // Each ends the open change group at most once (closing the panel can race a decision).
+  function commit() {
+    if (!state.pendingChange) return Promise.resolve();
+    state.pendingChange = false;
+    return EOAI.editor.commitChange();
+  }
+
+  function rollback() {
+    if (!state.pendingChange) return Promise.resolve();
+    state.pendingChange = false;
+    return EOAI.editor.rollbackChange();
+  }
+
+  function retryAfterError(res, attempt) {
+    var error = (res && (res.error + (res.stack ? " (" + res.stack + ")" : ""))) || "unknown error";
+    if (attempt >= MAX_FIXES) {
+      addMessage("error", "The change could not be made: " + error);
+      return Promise.resolve();
+    }
+    addMessage("applied", "That didn't work (" + ((res && res.error) || "unknown error") + "). Fixing…");
+    remember("user", "The script failed inside the editor with this error:\n" + error +
+             "\nAll of its changes were rolled back, so the file is exactly as described in CURRENT FILE." +
+             " Send a corrected full script.");
+    return ask().then(function (r) { return handleReply(r, attempt + 1); });
   }
 
   function handleReply(result, attempt) {
@@ -170,37 +204,33 @@
 
     remember("assistant", reply.content);
     var parts = splitReply(reply.content);
-    var review = el.review.checked;
-    var code = parts.closed || parts.code ? (parts.code || "").trim() : null;
-    bubble.set(parts.text || (code ? "Here is the change:" : "(empty reply)"), review ? code : null, null);
+    var code = parts.code ? parts.code.trim() : "";
+    bubble.set(parts.text || (code ? "Making the change…" : "(empty reply)"), null, null);
     if (!code) return Promise.resolve();
 
-    var approved = review ? askApproval(bubble) : Promise.resolve(true);
-    return approved.then(function (yes) {
-      if (!yes) {
-        remember("user", "(I discarded that change.)");
-        addMessage("applied", "Discarded.");
-        return;
-      }
-      setStatus("Applying…");
-      return EOAI.editor.applyScript(code).then(function (res) {
+    // Run the script inside a change group: one undo step if kept, a full rollback otherwise.
+    setStatus("Applying…");
+    state.pendingChange = true;
+    return EOAI.editor.beginChange()
+      .then(function () { return EOAI.editor.applyScript(code); })
+      .then(function (res) {
         setStatus(state.modelLabel);
-        if (res && res.ok) {
-          addMessage("applied", "✓ Applied. Press Ctrl+Z to undo.");
-          return;
+        if (!(res && res.ok)) {
+          return rollback().then(function () { return retryAfterError(res, attempt); });
         }
-        var error = (res && (res.error + (res.stack ? " (" + res.stack + ")" : ""))) || "unknown error";
-        if (attempt >= MAX_FIXES) {
-          addMessage("error", "The change could not be applied: " + error);
-          return;
+        if (!el.confirm.checked) {
+          return commit().then(function () {
+            addMessage("applied", "✓ Applied. Press Ctrl+Z to undo it in one step.");
+          });
         }
-        addMessage("applied", "That didn't work (" + (res && res.error) + "). Fixing…");
-        remember("user", "The script failed inside the editor with this error:\n" + error +
-                 "\nNothing from the failing statement onwards was applied, but earlier statements may have run." +
-                 " Check the CURRENT FILE, then send a corrected full script.");
-        return ask().then(function (r) { return handleReply(r, attempt + 1); });
+        return askKeep(bubble).then(function (keep) {
+          if (keep) {
+            return commit().then(function () { addMessage("applied", "✓ Kept."); });
+          }
+          remember("user", "(I undid that change, so it is no longer in the file.)");
+          return rollback().then(function () { addMessage("applied", "Undone."); });
+        });
       });
-    });
   }
 
   function send() {
@@ -218,6 +248,7 @@
     ask()
       .then(function (result) { return handleReply(result, 0); })
       .catch(function (err) {
+        rollback();  // never leave a half-made change (or a locked document) behind
         if (err && err.name === "AbortError") {
           remember("assistant", "(Stopped by the user before finishing.)");
           addMessage("applied", "Stopped.");
@@ -236,7 +267,14 @@
   plugin.init = function () {
     el = {
       messages: $("messages"), input: $("input"), send: $("send"),
-      clear: $("clear"), review: $("review"), status: $("status")
+      clear: $("clear"), confirm: $("confirm"), status: $("status")
+    };
+    try {
+      var saved = window.localStorage.getItem("eoai.confirm");
+      if (saved !== null) el.confirm.checked = saved === "1";
+    } catch (e) { /* storage unavailable: keep the default */ }
+    el.confirm.onchange = function () {
+      try { window.localStorage.setItem("eoai.confirm", el.confirm.checked ? "1" : "0"); } catch (e) { /* ignore */ }
     };
     state.editorType = plugin.info.editorType;
 
@@ -265,5 +303,12 @@
   };
 
   // A panel with no buttons still receives "close" (-1) when the user closes it.
-  plugin.button = function () { plugin.executeCommand("close", ""); };
+  // A change still awaiting Keep/Undo is kept, so the file stays as the user saw it
+  // and the document is not left locked.
+  plugin.button = function () {
+    if (!state.pendingChange) return plugin.executeCommand("close", "");
+    var done = commit();                  // ends the group now; the decision below then no-ops
+    if (state.decide) state.decide(true);
+    done.then(function () { plugin.executeCommand("close", ""); });
+  };
 })(window, document);

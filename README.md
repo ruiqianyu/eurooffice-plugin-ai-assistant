@@ -29,11 +29,14 @@ the document server and your models. The plugin needs no changes for that.
 1. The plugin reads a compact description of the open file: cells and formulas, paragraphs, or slide texts.
 2. It sends that, your request and recent conversation to the model through the document server's AI proxy.
 3. The model answers with a short explanation and a JavaScript snippet that uses the Document Builder API (`Api`).
-4. The plugin runs the snippet inside the editor. If it fails, the error goes back to the model, which corrects it (up to two retries).
-5. Turn on **Review before applying** to see each script and approve it before it runs.
+4. The plugin runs the snippet inside the editor as one grouped change. If it fails, the partial
+   change is rolled back and the error goes back to the model, which corrects it (up to two retries).
+5. With **Ask before keeping changes** (on by default), the change appears in the file and the panel
+   asks **Keep** or **Undo**. Undo rolls the whole change back; a kept change is a single undo step
+   (Ctrl+Z). With it off, changes are kept immediately.
 
 Replies stream into the panel as they're generated: a timer while the model is thinking, the
-explanation as it's written, then progress while the script is written. **Stop** cancels a request.
+explanation as it's written, then progress while the change is prepared. **Stop** cancels a request.
 
 No API key ever reaches the browser. The plugin talks only to the document server, which
 holds the provider credentials in its `aiSettings`.

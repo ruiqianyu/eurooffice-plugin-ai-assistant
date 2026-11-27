@@ -111,6 +111,29 @@
     });
   }
 
+  function callMethod(name, args) {
+    return new Promise(function (resolve) {
+      window.Asc.plugin.executeMethod(name, args, function (result) { resolve(result); });
+    });
+  }
+
+  /*
+   * Change groups (the editor's "GroupActions"): everything run between
+   * beginChange() and commitChange() becomes ONE undo step, and
+   * rollbackChange() undoes all of it. While a group is open the document is
+   * locked against other edits; builder scripts still run inside it.
+   */
+  function beginChange() { return callMethod("StartAction", ["GroupActions"]); }
+  function commitChange() { return callMethod("EndAction", ["GroupActions", "", ""]); }
+  function rollbackChange() { return callMethod("EndAction", ["GroupActions", "", "cancel"]); }
+
   window.EOAI = window.EOAI || {};
-  window.EOAI.editor = { readContext: readContext, applyScript: applyScript, _readers: READERS };
+  window.EOAI.editor = {
+    readContext: readContext,
+    applyScript: applyScript,
+    beginChange: beginChange,
+    commitChange: commitChange,
+    rollbackChange: rollbackChange,
+    _readers: READERS
+  };
 })(window);
