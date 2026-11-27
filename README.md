@@ -32,6 +32,9 @@ the document server and your models. The plugin needs no changes for that.
 4. The plugin runs the snippet inside the editor. If it fails, the error goes back to the model, which corrects it (up to two retries).
 5. Turn on **Review before applying** to see each script and approve it before it runs.
 
+Replies stream into the panel as they're generated: a timer while the model is thinking, the
+explanation as it's written, then progress while the script is written. **Stop** cancels a request.
+
 No API key ever reaches the browser. The plugin talks only to the document server, which
 holds the provider credentials in its `aiSettings`.
 
@@ -39,7 +42,9 @@ holds the provider credentials in its `aiSettings`.
 
 - Euro-Office Document Server 9.2 or newer, with token security (JWT) enabled. This is the default with the Nextcloud connector.
 - An OpenAI-compatible chat-completions endpoint. Models that write JavaScript well give the best results.
-  Responses must be non-streaming JSON (`stream: false`), which every OpenAI-compatible server supports.
+  Replies are streamed (`stream: true`, server-sent events); servers that ignore streaming and
+  return plain JSON work too. Reverse proxies in front of the document server must not buffer
+  `text/event-stream` responses, or the reply will appear all at once at the end.
 
 ## Install
 

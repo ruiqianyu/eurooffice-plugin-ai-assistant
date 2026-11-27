@@ -71,3 +71,6 @@ button { padding: 0 10px; }
 button[disabled] { opacity: 0.5; cursor: default; }
 
 #status { font-size: 11px; min-height: 14px; opacity: 0.75; }
+
+.msg .note { margin-top: 4px; font-size: 11px; font-style: italic; opacity: 0.7; }
+.msg > div:empty { display: none; }

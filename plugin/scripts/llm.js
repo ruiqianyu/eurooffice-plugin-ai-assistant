@@ -8,6 +8,9 @@
  * target against the configured providers and adds the provider key, so no
  * credential ever reaches the browser. Provider/model come from the server's
  * `aiSettings` (see deploy/local-production-linux.json.example).
+ *
+ * Replies are streamed (OpenAI server-sent events). Servers that ignore
+ * `stream: true` and answer with plain JSON are handled too.
  */
 (function (window) {
   "use strict";
@@ -55,41 +58,101 @@
     return { model: cfg.model, modelName: cfg.modelName };
   }
 
-  function chat(messages, options) {
+  function errorMessage(status, json, text) {
+    var err = json && (json.error || json.detail);
+    var msg = (err && (err.message || err)) || (text || "").slice(0, 300) || ("HTTP " + status);
+    return "AI request failed (" + status + "): " + (typeof msg === "string" ? msg : JSON.stringify(msg));
+  }
+
+  /** Plain JSON answer: an error, or a server that does not stream. */
+  function readJson(res, handlers) {
+    return res.text().then(function (text) {
+      var json = null;
+      try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
+      if (!res.ok || !json || json.error || !json.choices) throw new Error(errorMessage(res.status, json, text));
+      var choice = json.choices[0] || {};
+      var content = (choice.message && choice.message.content) || "";
+      if (handlers.onContent) handlers.onContent(content);
+      return { content: content, finishReason: choice.finish_reason, usage: json.usage || null };
+    });
+  }
+
+  /** OpenAI-style server-sent events: `data: {chunk}` lines, ending with `data: [DONE]`. */
+  function readStream(res, handlers) {
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer = "", content = "", reasoningChars = 0, finishReason = null, usage = null;
+
+    function handleLine(line) {
+      line = line.trim();
+      if (line.indexOf("data:") !== 0) return;
+      var data = line.slice(5).trim();
+      if (!data || data === "[DONE]") return;
+      var chunk;
+      try { chunk = JSON.parse(data); } catch (e) { return; }
+      if (chunk.error) throw new Error(errorMessage(res.status, chunk, data));
+      if (chunk.usage) usage = chunk.usage;
+      var choice = chunk.choices && chunk.choices[0];
+      if (!choice) return;
+      var delta = choice.delta || {};
+      var thinking = delta.reasoning || delta.reasoning_content;
+      if (thinking) {
+        reasoningChars += thinking.length;
+        if (handlers.onReasoning) handlers.onReasoning(reasoningChars);
+      }
+      if (delta.content) {
+        content += delta.content;
+        if (handlers.onContent) handlers.onContent(content);
+      }
+      if (choice.finish_reason) finishReason = choice.finish_reason;
+    }
+
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          buffer += decoder.decode();
+          if (buffer) handleLine(buffer);
+          return { content: content, finishReason: finishReason, usage: usage };
+        }
+        buffer += decoder.decode(r.value, { stream: true });
+        var lines = buffer.split(/\r?\n/);
+        buffer = lines.pop();
+        for (var i = 0; i < lines.length; i++) handleLine(lines[i]);
+        return pump();
+      });
+    }
+    return pump();
+  }
+
+  /**
+   * Sends a chat completion. handlers: { onReasoning(chars), onContent(fullText), signal }.
+   * Resolves to { content, finishReason, usage }.
+   */
+  function chat(messages, handlers) {
     if (!cfg) return Promise.reject(new Error("AI is not configured."));
-    options = options || {};
+    handlers = handlers || {};
     var payload = {
       model: cfg.model,
       messages: messages,
-      temperature: options.temperature === undefined ? 0.2 : options.temperature,
+      temperature: 0.2,
       // Reasoning models spend part of this budget thinking before the script.
-      max_tokens: options.maxTokens || 16000,
-      stream: false
+      max_tokens: 16000,
+      stream: true
     };
     return fetch(cfg.proxy, {
       method: "POST",
+      signal: handlers.signal,
       headers: { "Authorization": "Bearer " + cfg.jwt, "Content-Type": "application/json" },
       body: JSON.stringify({
         target: cfg.target,
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
         data: JSON.stringify(payload)
       })
     }).then(function (res) {
-      return res.text().then(function (text) {
-        var json = null;
-        try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
-        if (!res.ok || !json || json.error || !json.choices) {
-          var msg = (json && json.error && (json.error.message || json.error)) || text.slice(0, 300) || res.statusText;
-          throw new Error("AI request failed (" + res.status + "): " + msg);
-        }
-        var choice = json.choices[0] || {};
-        return {
-          content: (choice.message && choice.message.content) || "",
-          finishReason: choice.finish_reason,
-          usage: json.usage || null
-        };
-      });
+      var type = res.headers.get("content-type") || "";
+      if (res.ok && res.body && type.indexOf("text/event-stream") !== -1) return readStream(res, handlers);
+      return readJson(res, handlers);
     });
   }
 
