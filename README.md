@@ -115,6 +115,10 @@ Browsers that already cached an older version have to clear their cache for the 
 The plugin is plain JavaScript with no build step. Edit the files in `plugin/`, then reload the
 editor. The document server caches `plugins.json` for a few minutes.
 
+**Releasing:** bump the version in `plugin/config.json` and in every `?v=` query in
+`plugin/index.html`. The query gives each release new asset URLs, so browsers and CDNs
+(Cloudflare caches `.js`/`.css` by default) can't serve a stale copy.
+
 - `plugin/scripts/editor.js` reads document context and runs scripts in the editor.
 - `plugin/scripts/prompts.js` holds the system prompts and the per-editor API cheat sheets.
 - `plugin/scripts/llm.js` is the chat-completions client that goes through `/ai-proxy`.
