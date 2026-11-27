@@ -7,7 +7,7 @@
  * (POST /ai-proxy). The proxy verifies the editor session token, checks the
  * target against the configured providers and adds the provider key, so no
  * credential ever reaches the browser. Provider/model come from the server's
- * `aiSettings` (see deploy/eurooffice/).
+ * `aiSettings` (see deploy/local-production-linux.json.example).
  */
 (function (window) {
   "use strict";

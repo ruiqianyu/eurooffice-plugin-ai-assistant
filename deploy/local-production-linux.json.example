@@ -1,0 +1,23 @@
+{
+  "aiSettings": {
+    "version": 3,
+    "timeout": "5m",
+    "providers": {
+      "llm": {
+        "name": "llm",
+        "url": "https://llm.example.com/v1",
+        "key": "REPLACE_WITH_API_KEY"
+      }
+    },
+    "models": [
+      {
+        "id": "REPLACE_WITH_MODEL_NAME",
+        "name": "Office assistant",
+        "provider": "llm"
+      }
+    ],
+    "actions": {
+      "eoaiAssistant": { "model": "REPLACE_WITH_MODEL_NAME" }
+    }
+  }
+}

@@ -17,10 +17,14 @@ Assistant panel (this plugin, in the browser)
 Euro-Office document server: built-in AI proxy
    │  checks the session token, allows only configured providers, adds the provider key
    ▼
-LLM gateway (Otari, optional but recommended): keys per customer, budgets, usage, routing
-   ▼
-Model provider: a hosted API or your own OpenAI-compatible model server
+Any OpenAI-compatible endpoint: POST {url}/chat/completions
+   (a model server such as vLLM or Ollama, a hosted API, or an LLM gateway in front of them)
 ```
+
+The plugin speaks only the OpenAI chat-completions protocol and has no dependency on any
+particular provider or gateway. To get per-customer keys, budgets, usage tracking or provider
+failover, put a gateway such as [Otari](https://github.com/mozilla-ai/otari) or LiteLLM between
+the document server and your models. The plugin needs no changes for that.
 
 1. The plugin reads a compact description of the open file: cells and formulas, paragraphs, or slide texts.
 2. It sends that, your request and recent conversation to the model through the document server's AI proxy.
@@ -35,6 +39,7 @@ holds the provider credentials in its `aiSettings`.
 
 - Euro-Office Document Server 9.2 or newer, with token security (JWT) enabled. This is the default with the Nextcloud connector.
 - An OpenAI-compatible chat-completions endpoint. Models that write JavaScript well give the best results.
+  Responses must be non-streaming JSON (`stream: false`), which every OpenAI-compatible server supports.
 
 ## Install
 
@@ -51,17 +56,22 @@ Mount the `plugin/` folder into the document server's plugin directory, for exam
 The document server lists every folder in `sdkjs-plugins` that contains a `config.json`.
 The assistant then appears under the **Plugins** tab in the editors and opens in the right-hand panel.
 
-### 2. Gateway (Otari)
+### 2. Document server AI settings
 
-See [`deploy/otari/`](deploy/otari/): a Compose file running [Otari](https://github.com/mozilla-ai/otari)
-with PostgreSQL. Copy `.env.example` to `.env`, fill in the secrets and the provider key, then run
-`docker compose up -d`. The model is exposed as the stable alias `office-assistant`, so switching
-providers, for example from a hosted API to your own model server, only changes the Otari config.
+Copy [`deploy/local-production-linux.json.example`](deploy/local-production-linux.json.example)
+to `local-production-linux.json` and fill in:
 
-### 3. Document server AI settings
+- `providers.llm.url`: the base URL of your OpenAI-compatible endpoint, up to and including the
+  version path (for example `https://api.openai.com/v1`, `http://vllm:8000/v1`, or a gateway URL).
+  The plugin appends `/chat/completions`.
+- `providers.llm.key`: the API key for that endpoint. The document server sends it as a Bearer token.
+- the model name, in both `models[].id` and `actions.eoaiAssistant.model`.
 
-Copy [`deploy/eurooffice/local-production-linux.json.example`](deploy/eurooffice/local-production-linux.json.example)
-to `local-production-linux.json`, set the gateway key, and mount it read-only:
+The document server only forwards requests whose target starts with a configured provider URL.
+If the endpoint is on a private network (for example another container), the document server
+needs `ALLOW_PRIVATE_IP_ADDRESS=true`.
+
+Mount the file read-only:
 
 ```yaml
   eurooffice:
@@ -88,4 +98,4 @@ AGPL-3.0-or-later; see [LICENSE](LICENSE). `plugin/vendor/plugins.js` is the edi
 licensed under Apache-2.0; see [NOTICE](NOTICE).
 
 This project is independent and is not affiliated with or endorsed by Euro-Office, Nextcloud,
-IONOS, Open-Xchange, Ascensio System SIA (ONLYOFFICE) or Mozilla.
+IONOS, Open-Xchange or Ascensio System SIA (ONLYOFFICE).

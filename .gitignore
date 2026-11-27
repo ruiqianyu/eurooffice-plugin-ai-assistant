@@ -1,5 +1,5 @@
 .env
 *.local.json
-deploy/eurooffice/local-production-linux.json
+deploy/local-production-linux.json
 node_modules/
 .DS_Store
