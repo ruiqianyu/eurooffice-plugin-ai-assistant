@@ -62,7 +62,8 @@
       model: cfg.model,
       messages: messages,
       temperature: options.temperature === undefined ? 0.2 : options.temperature,
-      max_tokens: options.maxTokens || 6000,
+      // Reasoning models spend part of this budget thinking before the script.
+      max_tokens: options.maxTokens || 16000,
       stream: false
     };
     return fetch(cfg.proxy, {

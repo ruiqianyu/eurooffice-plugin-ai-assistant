@@ -84,15 +84,24 @@
   }
 
   function handleReply(reply, attempt) {
+    if (reply.finishReason === "length") {
+      if (attempt >= MAX_FIXES) {
+        addMessage("error", "The reply was too long and got cut off. Try splitting the request into smaller steps.");
+        return Promise.resolve();
+      }
+      // Don't keep the truncated reply; ask for a compact complete script instead.
+      remember("assistant", "(My previous reply was cut off before the script was complete.)");
+      remember("user", "Send the complete script again in one code block, written more compactly: " +
+               "use arrays and loops for repeated cells or slides, and keep comments short.");
+      setStatus("Reply was too long, asking for a shorter version…");
+      return ask().then(function (r) { return handleReply(r, attempt + 1); });
+    }
+
     remember("assistant", reply.content);
     var parts = splitReply(reply.content);
     var review = el.review.checked;
     var bubble = addMessage("assistant", parts.text || (parts.code ? "Here is the change:" : "(empty reply)"),
                             review ? parts.code : null);
-    if (reply.finishReason === "length") {
-      addMessage("error", "The reply was cut off because it was too long. Try asking for a smaller change.");
-      return Promise.resolve();
-    }
     if (!parts.code) return Promise.resolve();
 
     var approved = review ? askApproval(bubble) : Promise.resolve(true);
