@@ -1,3 +1,12 @@
+:root {
+  /* Overridden from the editor theme in app.js (onThemeChanged). */
+  --eo-accent: #4473ca;
+  --eo-on-accent: #fff;
+  --eo-focus: #4473ca;
+  --eo-line: rgba(127, 127, 127, 0.35);
+  --eo-hover: rgba(127, 127, 127, 0.14);
+}
+
 html, body {
   height: 100%;
   margin: 0;
@@ -48,7 +57,14 @@ html, body {
   white-space: pre;
 }
 
-.msg .actions { margin-top: 6px; display: flex; gap: 6px; }
+.msg .actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--eo-line);
+}
 
 #composer { display: flex; flex-direction: column; gap: 6px; }
 
@@ -58,8 +74,8 @@ html, body {
   resize: vertical;
   font: inherit;
   padding: 6px;
-  border: 1px solid #cfcfcf;
-  border-radius: 2px;
+  border: 1px solid var(--eo-line);
+  border-radius: 6px;
   background: transparent;
   color: inherit;
 }
@@ -67,8 +83,44 @@ html, body {
 #controls { display: flex; align-items: center; gap: 6px; }
 #controls .toggle { flex: 1; display: flex; align-items: center; gap: 4px; font-size: 11px; }
 
-button { padding: 0 10px; }
-button[disabled] { opacity: 0.5; cursor: default; }
+#input:focus { outline: none; border-color: var(--eo-focus); }
+
+/* Buttons */
+.eo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s, border-color 0.15s, filter 0.15s, box-shadow 0.15s;
+}
+.eo-btn svg { width: 14px; height: 14px; flex: none; }
+.eo-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--eo-focus); }
+.eo-btn:active:not([disabled]) { transform: translateY(1px); }
+.eo-btn[disabled] { opacity: 0.45; cursor: default; }
+
+.eo-btn-primary {
+  background: var(--eo-accent);
+  color: var(--eo-on-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.eo-btn-primary:hover:not([disabled]) { filter: brightness(1.08); }
+
+.eo-btn-secondary {
+  background: transparent;
+  color: inherit;
+  border-color: var(--eo-line);
+}
+.eo-btn-secondary:hover:not([disabled]) { background: var(--eo-hover); }
 
 #status { font-size: 11px; min-height: 14px; opacity: 0.75; }
 

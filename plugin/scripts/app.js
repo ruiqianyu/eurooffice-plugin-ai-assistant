@@ -25,9 +25,20 @@
 
   function setStatus(text) { el.status.textContent = text || ""; }
 
+  // Small inline icons (stroke follows the button's text colour).
+  var ICON = {
+    send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>'
+  };
+
+  function buttonHtml(icon, label) { return ICON[icon] + "<span>" + label + "</span>"; }
+
   function setBusy(busy) {
     state.busy = busy;
-    el.send.textContent = busy ? "Stop" : "Send";
+    el.send.innerHTML = busy ? buttonHtml("stop", "Stop") : buttonHtml("send", "Send");
     el.send.disabled = !state.ready;
     el.input.disabled = busy;
   }
@@ -145,17 +156,18 @@
       hint.className = "hint";
       hint.textContent = "Keep this change?";
       var keep = document.createElement("button");
-      keep.className = "btn-text-default submit primary";
-      keep.textContent = "Keep";
+      keep.className = "eo-btn eo-btn-primary";
+      keep.innerHTML = buttonHtml("check", "Keep");
       var undo = document.createElement("button");
-      undo.className = "btn-text-default";
-      undo.textContent = "Undo";
+      undo.className = "eo-btn eo-btn-secondary";
+      undo.innerHTML = buttonHtml("undo", "Undo");
       function choose(value) { bar.remove(); state.decide = null; el.send.disabled = !state.ready; resolve(value); }
       keep.onclick = function () { choose(true); };
       undo.onclick = function () { choose(false); };
       // Lets the panel resolve a pending decision (e.g. when it is closed).
       state.decide = choose;
       el.send.disabled = true;
+      el.send.innerHTML = buttonHtml("send", "Send");  // nothing to stop while waiting for a decision
       bar.appendChild(hint);
       bar.appendChild(keep);
       bar.appendChild(undo);
@@ -288,8 +300,8 @@
           '<label class="toggle" title="Show each change in the file first, then choose Keep or Undo">' +
             '<input type="checkbox" id="confirm" checked> Ask before keeping changes' +
           '</label>' +
-          '<button id="clear" class="btn-text-default" title="Start a new conversation">New chat</button>' +
-          '<button id="send" class="btn-text-default submit primary">Send</button>' +
+          '<button id="clear" class="eo-btn eo-btn-secondary" title="Start a new conversation">' + ICON.plus + '<span>New chat</span></button>' +
+          '<button id="send" class="eo-btn eo-btn-primary"></button>' +
         '</div>' +
         '<div id="status"></div>' +
       '</div>' +
@@ -304,7 +316,13 @@
     // "Ask before keeping changes" starts checked every time the panel opens.
     try { window.localStorage.removeItem("eoai.confirm"); } catch (e) { /* older versions remembered it */ }
     state.editorType = plugin.info.editorType;
-    EOAI.editor.widenPanel(state.editorType, 420);
+    var guid = plugin.info.guid || plugin.guid;
+    // An automatic start (autostart) only puts the button in the toolbar: collapse
+    // the panel, and let the wider width apply when the user opens it.
+    EOAI.editor.startedByAutostart(guid).then(function (auto) {
+      EOAI.editor.widenPanel(state.editorType, 420, !auto);
+      if (auto) EOAI.editor.collapsePanel(state.editorType, guid);
+    });
 
     try {
       var model = EOAI.llm.configure(plugin.info.aiPluginSettings, plugin.info.jwt);
@@ -341,9 +359,20 @@
   }
 
   /** Hooks the panel into the plugin SDK. boot.js calls it right after the SDK loads. */
+  /** Follows the editor theme: its accent colour for primary buttons, its focus colour for focus rings. */
+  function onThemeChanged(theme) {
+    if (plugin.onThemeChangedBase) plugin.onThemeChangedBase(theme);
+    var root = document.documentElement.style;
+    var set = function (name, value) { if (value) root.setProperty(name, value); };
+    set("--eo-accent", theme && theme["background-accent-button"]);
+    set("--eo-on-accent", theme && theme["text-contrast-background"]);
+    set("--eo-focus", theme && theme["border-control-focus"]);
+  }
+
   EOAI.attach = function () {
     plugin = window.Asc.plugin;
     plugin.init = init;
     plugin.button = onButton;
+    plugin.onThemeChanged = onThemeChanged;
   };
 })(window, document);
