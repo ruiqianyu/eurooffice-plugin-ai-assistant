@@ -9,6 +9,13 @@
   var MAX_HISTORY = 12;   // messages kept for follow-ups
   var MAX_FIXES = 2;      // automatic retries when a script fails or a reply is cut off
 
+  // The release version, taken from this script's own "?v=" cache-busting query.
+  var VERSION = (function () {
+    var s = document.querySelector('script[src*="scripts/app.js"]');
+    var m = s && /[?&]v=([^&]+)/.exec(s.getAttribute("src"));
+    return m ? m[1] : "";
+  })();
+
   var EOAI = window.EOAI;
   var plugin = window.Asc.plugin;
   var state = { editorType: null, history: [], busy: false, ready: false, controller: null, modelLabel: "" };
@@ -281,7 +288,7 @@
     try {
       var model = EOAI.llm.configure(plugin.info.aiPluginSettings, plugin.info.jwt);
       state.ready = true;
-      state.modelLabel = "Model: " + model.modelName;
+      state.modelLabel = "Model: " + model.modelName + (VERSION ? " · v" + VERSION : "");
       setStatus(state.modelLabel);
     } catch (e) {
       addMessage("error", e.message);
