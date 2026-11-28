@@ -17,7 +17,18 @@
       }
     ],
     "actions": {
-      "eoaiAssistant": { "model": "REPLACE_WITH_MODEL_NAME" }
+      "eoaiAssistant": {
+        "model": "REPLACE_WITH_MODEL_NAME"
+      }
+    }
+  },
+  "services": {
+    "CoAuthoring": {
+      "plugins": {
+        "autostart": [
+          "asc.{07354CA4-28FF-44B2-AC70-8E040074A0DE}"
+        ]
+      }
     }
   }
 }

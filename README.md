@@ -88,7 +88,15 @@ Mount the file read-only:
 ```
 
 The document server loads this file on top of its default configuration. Recreate the container
-to apply it. The plugin uses the model in `aiSettings.actions.eoaiAssistant`.
+(or restart its `docservice` process) to apply it. The plugin uses the model in
+`aiSettings.actions.eoaiAssistant`.
+
+The example also lists the plugin in `services.CoAuthoring.plugins.autostart`, so it starts with
+every document and its button stays in the right toolbar; clicking the button collapses or expands
+the panel. Remove that entry if the panel should only open from the Plugins tab.
+
+The first time the panel opens it widens itself to 420 px (at most half the window), unless the
+user has already dragged the panel to a width of their own, which the editor remembers.
 
 ### 3. Reverse proxy (recommended)
 

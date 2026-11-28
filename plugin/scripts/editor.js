@@ -154,8 +154,40 @@
     });
   }
 
+  /*
+   * Gives the right-hand plugin panel a comfortable width the first time.
+   * The editor keeps the panel width the user last dragged to in
+   * localStorage ("<sse|de|pe>-rightmenu-width"), which this same-origin frame
+   * shares. If the user never chose one, store ours (used every time a plugin
+   * panel opens from now on) and apply it now the way the editor does after
+   * a drag. A width the user picked is never overridden.
+   */
+  var WIDTH_KEY_PREFIX = { cell: "sse", word: "de", slide: "pe" };
+  var EDITOR_MAX_PANEL_WIDTH = 596;  // the editor's own limit for the right panel
+
+  function widenPanel(editorType, width) {
+    var prefix = WIDTH_KEY_PREFIX[editorType];
+    if (!prefix) return;
+    var key = prefix + "-rightmenu-width";
+    try {
+      if (window.localStorage.getItem(key) !== null) return;
+      var p = window.parent;
+      var target = Math.min(width, Math.floor(p.innerWidth / 2), EDITOR_MAX_PANEL_WIDTH);
+      if (target < 260) return;
+      window.localStorage.setItem(key, String(target));
+
+      var menu = p.document.getElementById("right-menu");
+      if (menu && menu.offsetWidth < target && p.Common && p.Common.NotificationCenter) {
+        menu.style.width = target + "px";
+        p.Common.NotificationCenter.trigger("layout:changed", "rightmenu");
+        if (p.Asc && p.Asc.editor && p.Asc.editor.asc_Resize) p.Asc.editor.asc_Resize();
+      }
+    } catch (e) { /* storage or parent unavailable: keep the editor's default */ }
+  }
+
   window.EOAI = window.EOAI || {};
   window.EOAI.editor = {
+    widenPanel: widenPanel,
     readContext: readContext,
     applyScript: applyScript,
     beginChange: beginChange,

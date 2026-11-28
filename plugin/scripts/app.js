@@ -301,14 +301,10 @@
       messages: $("messages"), input: $("input"), send: $("send"),
       clear: $("clear"), confirm: $("confirm"), status: $("status")
     };
-    try {
-      var saved = window.localStorage.getItem("eoai.confirm");
-      if (saved !== null) el.confirm.checked = saved === "1";
-    } catch (e) { /* storage unavailable: keep the default */ }
-    el.confirm.onchange = function () {
-      try { window.localStorage.setItem("eoai.confirm", el.confirm.checked ? "1" : "0"); } catch (e) { /* ignore */ }
-    };
+    // "Ask before keeping changes" starts checked every time the panel opens.
+    try { window.localStorage.removeItem("eoai.confirm"); } catch (e) { /* older versions remembered it */ }
     state.editorType = plugin.info.editorType;
+    EOAI.editor.widenPanel(state.editorType, 420);
 
     try {
       var model = EOAI.llm.configure(plugin.info.aiPluginSettings, plugin.info.jwt);
