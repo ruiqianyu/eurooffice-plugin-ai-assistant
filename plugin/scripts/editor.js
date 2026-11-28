@@ -127,6 +127,33 @@
   function commitChange() { return callMethod("EndAction", ["GroupActions", "", ""]); }
   function rollbackChange() { return callMethod("EndAction", ["GroupActions", "", "cancel"]); }
 
+  /** The editor's API object. The plugin frame is same-origin with the editor frame. */
+  function editorApi() {
+    try {
+      var p = window.parent;
+      var api = (p.Asc && p.Asc.editor) || (p.g_asc_plugins && p.g_asc_plugins.api);
+      if (api && typeof (api.Undo || api.asc_Undo) === "function") return api;
+    } catch (e) { /* cross-origin or isolated: no access */ }
+    return null;
+  }
+
+  /*
+   * Discards the open change. Cancelling the group (rollbackChange) reverts
+   * the data, but the spreadsheet editor then skips its usual undo
+   * bookkeeping: the grid isn't repainted (deleted rows look gone while their
+   * cells still hold values) and co-editors aren't told. So end the group as
+   * one undo step and run the editor's real Undo on it instead, which repaints
+   * and syncs like the toolbar's Undo button. Opening a group always creates
+   * its own history point, so this never undoes an earlier user edit.
+   */
+  function undoChange() {
+    var api = editorApi();
+    if (!api) return rollbackChange();
+    return commitChange().then(function () {
+      (api.Undo || api.asc_Undo).call(api);
+    });
+  }
+
   window.EOAI = window.EOAI || {};
   window.EOAI.editor = {
     readContext: readContext,
@@ -134,6 +161,7 @@
     beginChange: beginChange,
     commitChange: commitChange,
     rollbackChange: rollbackChange,
+    undoChange: undoChange,
     _readers: READERS
   };
 })(window);

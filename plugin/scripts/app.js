@@ -168,7 +168,7 @@
   function rollback() {
     if (!state.pendingChange) return Promise.resolve();
     state.pendingChange = false;
-    return EOAI.editor.rollbackChange();
+    return EOAI.editor.undoChange();
   }
 
   function retryAfterError(res, attempt) {
