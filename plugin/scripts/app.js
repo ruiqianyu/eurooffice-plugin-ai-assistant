@@ -17,7 +17,7 @@
   })();
 
   var EOAI = window.EOAI;
-  var plugin = window.Asc.plugin;
+  var plugin = null;  // window.Asc.plugin, set by attach() once the SDK has loaded
   var state = { editorType: null, history: [], busy: false, ready: false, controller: null, modelLabel: "" };
   var el = {};
 
@@ -271,7 +271,32 @@
       });
   }
 
-  plugin.init = function () {
+  // The panel's markup lives here rather than in index.html, which browsers may
+  // keep indefinitely (see the comment in index.html).
+  var PANEL_HTML =
+    '<div id="app">' +
+      '<div id="messages" aria-live="polite">' +
+        '<div class="msg system" id="welcome">' +
+          'Ask me to create or change things in this file, e.g. ' +
+          '<em>"Create a monthly budget with a chart"</em> or ' +
+          '<em>"Add a total row and format the numbers as currency"</em>.' +
+        '</div>' +
+      '</div>' +
+      '<div id="composer">' +
+        '<textarea id="input" rows="3" placeholder="Ask the AI…"></textarea>' +
+        '<div id="controls">' +
+          '<label class="toggle" title="Show each change in the file first, then choose Keep or Undo">' +
+            '<input type="checkbox" id="confirm" checked> Ask before keeping changes' +
+          '</label>' +
+          '<button id="clear" class="btn-text-default" title="Start a new conversation">New chat</button>' +
+          '<button id="send" class="btn-text-default submit primary">Send</button>' +
+        '</div>' +
+        '<div id="status"></div>' +
+      '</div>' +
+    '</div>';
+
+  function init() {
+    if (!$("app")) document.body.insertAdjacentHTML("afterbegin", PANEL_HTML);
     el = {
       messages: $("messages"), input: $("input"), send: $("send"),
       clear: $("clear"), confirm: $("confirm"), status: $("status")
@@ -312,10 +337,17 @@
   // A panel with no buttons still receives "close" (-1) when the user closes it.
   // A change still awaiting Keep/Undo is kept, so the file stays as the user saw it
   // and the document is not left locked.
-  plugin.button = function () {
+  function onButton() {
     if (!state.pendingChange) return plugin.executeCommand("close", "");
     var done = commit();                  // ends the group now; the decision below then no-ops
     if (state.decide) state.decide(true);
     done.then(function () { plugin.executeCommand("close", ""); });
+  }
+
+  /** Hooks the panel into the plugin SDK. boot.js calls it right after the SDK loads. */
+  EOAI.attach = function () {
+    plugin = window.Asc.plugin;
+    plugin.init = init;
+    plugin.button = onButton;
   };
 })(window, document);

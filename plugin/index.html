@@ -3,33 +3,26 @@
 <head>
   <meta charset="utf-8">
   <title>AI Assistant</title>
-  <link rel="stylesheet" href="styles.css?v=0.3.2">
-  <script src="vendor/plugins.js?v=0.3.2"></script>
-  <script src="scripts/prompts.js?v=0.3.2"></script>
-  <script src="scripts/editor.js?v=0.3.2"></script>
-  <script src="scripts/llm.js?v=0.3.2"></script>
-  <script src="scripts/app.js?v=0.3.2"></script>
+  <!--
+    Keep this file minimal and never rely on changing it.
+
+    Euro-Office's service worker (document_editor_service_worker.js) caches
+    everything under /<server-version>/sdkjs-plugins/ cache-first until the
+    document server itself is upgraded, so browsers that already have this
+    file keep their copy. It therefore only loads boot.js from the
+    unversioned path (/sdkjs-plugins/...), which the worker ignores; boot.js
+    loads the current release.
+  -->
+  <script>
+    (function () {
+      var base = location.pathname
+        .replace(/\/\d+\.\d+\.\d+[.-]\w+\/(?=sdkjs-plugins\/)/, "/")
+        .replace(/[^\/]*$/, "");
+      window.EOAI_BASE = base;
+      var minute = Math.floor(Date.now() / 60000);  // boot.js is at most a minute old
+      document.write('<script src="' + base + 'boot.js?t=' + minute + '"><\/script>');
+    })();
+  </script>
 </head>
-<body>
-  <div id="app">
-    <div id="messages" aria-live="polite">
-      <div class="msg system" id="welcome">
-        Ask me to create or change things in this file, e.g.
-        <em>"Create a monthly budget with a chart"</em> or
-        <em>"Add a total row and format the numbers as currency"</em>.
-      </div>
-    </div>
-    <div id="composer">
-      <textarea id="input" rows="3" placeholder="Ask the AI…"></textarea>
-      <div id="controls">
-        <label class="toggle" title="Show each change in the file first, then choose Keep or Undo">
-          <input type="checkbox" id="confirm" checked> Ask before keeping changes
-        </label>
-        <button id="clear" class="btn-text-default" title="Start a new conversation">New chat</button>
-        <button id="send" class="btn-text-default submit primary">Send</button>
-      </div>
-      <div id="status"></div>
-    </div>
-  </div>
-</body>
+<body></body>
 </html>

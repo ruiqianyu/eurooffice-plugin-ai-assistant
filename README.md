@@ -118,11 +118,17 @@ Browsers that already cached an older version have to clear their cache for the 
 The plugin is plain JavaScript with no build step. Edit the files in `plugin/`, then reload the
 editor. The document server caches `plugins.json` for a few minutes.
 
-**Releasing:** run `tools/bump-version.sh X.Y.Z`. It sets the version in `plugin/config.json`
-and in every `?v=` query in `plugin/index.html`. The query gives each release new asset URLs,
-so browsers and CDNs (Cloudflare caches `.js`/`.css` by default) can't serve a stale copy;
-reloading the editor is enough to pick up a release. The panel's status line shows the
-running version.
+**Releasing:** run `tools/bump-version.sh X.Y.Z` (sets the version in `plugin/config.json` and
+`plugin/boot.js`). Reloading the editor is enough to pick up a release; the panel's status line
+shows the running version.
+
+**Why the loader:** the document server's service worker (`document_editor_service_worker.js`)
+caches everything under `/<server-version>/sdkjs-plugins/` cache-first until the document server
+itself is upgraded, so a changed `index.html` never reaches browsers that already have it. The
+plugin's `index.html` is therefore a tiny, never-changing shell that loads `boot.js` from the
+unversioned path (`/sdkjs-plugins/...`, which the worker ignores) with a per-minute query, and
+`boot.js` loads the current release with `?v=<version>`. Keep `index.html` unchanged; put markup
+in `scripts/app.js`.
 
 - `plugin/scripts/editor.js` reads document context and runs scripts in the editor.
 - `plugin/scripts/prompts.js` holds the system prompts and the per-editor API cheat sheets.
