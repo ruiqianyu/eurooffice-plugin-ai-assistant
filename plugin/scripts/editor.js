@@ -185,8 +185,64 @@
     } catch (e) { /* storage or parent unavailable: keep the editor's default */ }
   }
 
+  /*
+   * Keeps the assistant in front of the editor's own settings panels.
+   * Once the user has opened a settings panel with its right-toolbar button
+   * (shape settings, say), the editor prefers that panel and switches to it
+   * on every selection or document update while such an object is selected,
+   * even when a plugin panel is showing. Our own edits cause such updates, so
+   * the panel would jump away the moment the user sends a request.
+   *
+   * When the editor switches away from our panel by itself, switch back.
+   * A switch the user makes is respected: a click anywhere in the right menu
+   * (its buttons or a panel header) or a double-click on an object.
+   * Returns a function that removes the hooks.
+   */
+  var USER_SWITCH_WINDOW_MS = 600;
+
+  function keepPanelInFront(guid) {
+    var p, rm, btn;
+    try {
+      p = window.parent;
+      var app = p.DE || p.SSE || p.PE;
+      var ctrl = app && app.getController && app.getController("RightMenu");
+      rm = ctrl && ctrl.rightmenu;
+      btn = rm && rm.getPluginButton && rm.getPluginButton(guid)[0];
+    } catch (e) { return function () {}; }
+    if (!btn || !rm.el) return function () {};
+
+    var userAt = 0;
+    function onUserInput(e) {
+      if (e.type === "dblclick" || rm.el.contains(e.target)) userAt = Date.now();
+    }
+    function restore() {
+      try {
+        if (btn.pressed || rm.minimizedMode || !rm.GetActivePane()) return;
+        rm.openPlugin(guid);
+      } catch (e) { /* editor internals changed: leave the panel as it is */ }
+    }
+    function onToggle(b, pressed) {
+      if (!pressed && Date.now() - userAt > USER_SWITCH_WINDOW_MS) setTimeout(restore, 0);
+    }
+
+    btn.on("toggle", onToggle);
+    p.document.addEventListener("mousedown", onUserInput, true);
+    p.document.addEventListener("dblclick", onUserInput, true);
+    var removed = false;
+    return function remove() {
+      if (removed) return;
+      removed = true;
+      try {
+        btn.off("toggle", onToggle);
+        p.document.removeEventListener("mousedown", onUserInput, true);
+        p.document.removeEventListener("dblclick", onUserInput, true);
+      } catch (e) { /* the editor is already gone */ }
+    };
+  }
+
   window.EOAI = window.EOAI || {};
   window.EOAI.editor = {
+    keepPanelInFront: keepPanelInFront,
     widenPanel: widenPanel,
     readContext: readContext,
     applyScript: applyScript,

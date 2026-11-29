@@ -339,8 +339,31 @@
       for (var i = 0; i < nodes.length; i++) nodes[i].remove();
       setStatus(state.modelLabel);
     };
+    keepClickFocus();
+    var unpin = EOAI.editor.keepPanelInFront(plugin.info.guid);
+    window.addEventListener("pagehide", unpin);
     el.input.focus();
   };
+
+  /*
+   * The editor pulls keyboard focus back to the document when its hidden text
+   * field loses focus, which can swallow the first click into the input (seen
+   * in the presentation editor with a text box selected). If focus doesn't end
+   * up in the input right after the user clicked it, put it there, once per
+   * click so this never fights the editor.
+   */
+  function keepClickFocus() {
+    var pending = false;
+    function refocus() {
+      if (!pending) return;
+      pending = false;
+      if (el.input.disabled) return;
+      if (!document.hasFocus() || document.activeElement !== el.input) el.input.focus();
+    }
+    el.input.addEventListener("mousedown", function () { pending = true; });
+    el.input.addEventListener("mouseup", function () { setTimeout(refocus, 0); });
+    window.addEventListener("blur", function () { if (pending) setTimeout(refocus, 0); });
+  }
 
   // A panel with no buttons still receives "close" (-1) when the user closes it.
   // A change still awaiting Keep/Undo is kept, so the file stays as the user saw it
@@ -352,7 +375,6 @@
     done.then(function () { plugin.executeCommand("close", ""); });
   }
 
-  /** Hooks the panel into the plugin SDK. boot.js calls it right after the SDK loads. */
   /** Follows the editor theme: its accent colour for primary buttons, its focus colour for focus rings. */
   function onThemeChanged(theme) {
     if (plugin.onThemeChangedBase) plugin.onThemeChangedBase(theme);
@@ -363,6 +385,7 @@
     set("--eo-focus", theme && theme["border-control-focus"]);
   }
 
+  /** Hooks the panel into the plugin SDK. boot.js calls it right after the SDK loads. */
   EOAI.attach = function () {
     plugin = window.Asc.plugin;
     plugin.init = init;
