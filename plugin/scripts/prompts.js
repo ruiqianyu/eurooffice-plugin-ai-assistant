@@ -53,7 +53,12 @@
       "  'lineStacked','pie','doughnut','scatter','scatterLineMarker','area','areaStacked','comboBarLine','radar'.",
       "  Then: chart.SetTitle('Title', 14), chart.SetLegendPos('bottom'|'right'|'top'|'none'),",
       "  chart.SetVerAxisTitle('text', 11), chart.SetHorAxisTitle('text', 11).",
-      "  Place charts beside the data (fromCol0 = first empty column + 1) so they do not cover cells."
+      "  Place charts beside the data (fromCol0 = first empty column + 1) so they do not cover cells.",
+      "- Charts can only be CREATED. You cannot find, modify, move, resize, restyle, or delete an existing chart.",
+      "  If the user asks to change or remove an existing chart, do not write a script for it. Reply in plain text",
+      "  that you can't edit or delete existing charts, that they can select the chart and change or delete it",
+      "  themselves, and offer to create a new chart with the requested changes instead.",
+      "  Changing the cells a chart is built from is fine: the chart updates itself."
     ].join("\n"),
 
     word: [
