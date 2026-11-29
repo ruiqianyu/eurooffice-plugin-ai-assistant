@@ -139,6 +139,10 @@ unversioned path (`/sdkjs-plugins/...`, which the worker ignores) with a per-min
 `boot.js` loads the current release with `?v=<version>`. Keep `index.html` unchanged; put markup
 in `scripts/app.js`.
 
+**Testing:** [`tools/e2e/`](tools/e2e/README.md) drives the plugin in a live editor from the
+command line (open a fresh file, send a prompt, inspect the panel, the file and the model's raw
+reply). `tools/fetch-editor-src.sh` keeps a searchable, pretty-printed copy of the editor code.
+
 - `plugin/scripts/editor.js` reads document context and runs scripts in the editor.
 - `plugin/scripts/prompts.js` holds the system prompts and the per-editor API cheat sheets.
 - `plugin/scripts/llm.js` is the chat-completions client that goes through `/ai-proxy`.

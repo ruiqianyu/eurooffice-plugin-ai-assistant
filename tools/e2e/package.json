@@ -1,0 +1,10 @@
+{
+  "name": "eoai-e2e",
+  "private": true,
+  "description": "Browser test harness for the Euro-Office AI Assistant plugin (see README.md).",
+  "license": "AGPL-3.0-or-later",
+  "devDependencies": {
+    "js-beautify": "1.15.1",
+    "playwright-core": "1.48.2"
+  }
+}

@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Command-line client for the test session (session.js). Run `eo help`.
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { CACHE, PORT } = require("./lib/config");
+
+const HELP = `Usage: tools/e2e/eo <command> [args] [--tab word|cell|slide]
+
+Session
+  start                     start the background browser (logs in once; quits after 60 min idle)
+  stop | status             stop it / show whether it runs
+  open word|cell|slide [f]  open a fresh blank copy (or file id / path f) in its own tab
+  use word|cell|slide       make that tab the default for later commands
+  reload                    reload the current tab's editor
+  purge                     delete the test copies (also done on start)
+
+Plugin
+  plugin start|stop|restart open / close / reopen the assistant (restart picks up new plugin code)
+  send "<prompt>" [--timeout s]   type the prompt, press Enter, wait for the reply
+
+Inspect and act (frames: top, editor, plugin)
+  state                     right-menu panel, focus, and the panel's status and last messages
+  doc                       the open file's contents as the plugin sends them to the model (plugin must run)
+  eval <frame> '<js>'       run an async function body in a frame and print its return value ('-' reads stdin)
+  click <frame> '<css>'     real mouse click on an element
+  mouse <frame> x y [n]     real click at frame coordinates (n = click count)
+  type '<text>' | press <key>   keyboard input to whatever has focus
+  wait <ms>
+  shot [name]               screenshot; prints the PNG path
+  logs [--keep]             console errors, page errors and /ai-proxy statuses since the last call
+  ai [n] [--full]           the last n model exchanges: reply text, finish reason, usage (--full: all messages sent)`;
+
+function post(obj) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(obj);
+    const req = http.request({ host: "127.0.0.1", port: PORT, method: "POST", path: "/", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } }, (res) => {
+      let d = ""; res.on("data", (c) => { d += c; }); res.on("end", () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+const up = () => post({ cmd: "health" }).then((r) => r.ok, () => false);
+
+async function start() {
+  if (await up()) return print({ ok: true, result: "already running" });
+  fs.mkdirSync(CACHE, { recursive: true });
+  const log = fs.openSync(path.join(CACHE, "session.log"), "a");
+  const child = spawn(process.execPath, [path.join(__dirname, "session.js")], { detached: true, stdio: ["ignore", log, log], env: process.env });
+  child.unref();
+  for (let i = 0; i < 120; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (await up()) return print(await post({ cmd: "health" }));
+    try { process.kill(child.pid, 0); } catch (e) { break; }
+  }
+  console.error("The session did not start; see " + path.join(CACHE, "session.log"));
+  process.exit(1);
+}
+
+function print(r) {
+  if (!r.ok) { console.error("ERROR: " + r.error); process.exit(1); }
+  console.log(typeof r.result === "string" ? r.result : JSON.stringify(r.result, null, 2));
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (/^--\w+$/.test(argv[i])) {
+      const k = argv[i].slice(2);
+      const v = argv[i + 1] && !/^--/.test(argv[i + 1]) ? argv.splice(i + 1, 1)[0] : true;
+      flags[k] = v; argv.splice(i--, 1);
+    }
+  }
+  const [cmd, ...a] = argv;
+  if (!cmd || cmd === "help" || flags.help) return console.log(HELP);
+  if (cmd === "start") return start();
+  if (cmd === "stop") {
+    if (!(await up())) return print({ ok: true, result: "not running" });
+    await post({ cmd: "quit" }).catch(() => {});
+    for (let i = 0; i < 40 && await up(); i++) await new Promise((r) => setTimeout(r, 250));
+    return print({ ok: true, result: "stopped" });
+  }
+  if (cmd === "status") return print({ ok: true, result: (await up()) ? (await post({ cmd: "health" })).result : "not running" });
+  if (!(await up())) { console.error("No session: run `tools/e2e/eo start` first."); process.exit(1); }
+  const tabArg = flags.tab ? { tab: flags.tab } : {};
+  const req = {
+    open: () => ({ cmd: "open", type: a[0], file: a[1] }),
+    use: () => ({ cmd: "use", type: a[0] }),
+    reload: () => ({ cmd: "reload" }),
+    purge: () => ({ cmd: "purge" }),
+    tabs: () => ({ cmd: "tabs" }),
+    plugin: () => ({ cmd: "plugin", action: a[0] }),
+    send: () => ({ cmd: "send", prompt: a.join(" "), timeout: flags.timeout && +flags.timeout }),
+    state: () => ({ cmd: "state" }),
+    doc: () => ({ cmd: "eval", frame: "plugin", code: "return await EOAI.editor.readContext(Asc.plugin.info.editorType)" }),
+    eval: () => ({ cmd: "eval", frame: a[0], code: a[1] === "-" ? fs.readFileSync(0, "utf8") : a.slice(1).join(" ") }),
+    click: () => ({ cmd: "click", frame: a[0], selector: a.slice(1).join(" ") }),
+    mouse: () => ({ cmd: "mouse", frame: a[0], x: a[1], y: a[2], count: a[3] }),
+    type: () => ({ cmd: "type", text: a.join(" ") }),
+    press: () => ({ cmd: "press", key: a[0] }),
+    wait: () => ({ cmd: "wait", ms: a[0] }),
+    shot: () => ({ cmd: "shot", name: a[0] }),
+    logs: () => ({ cmd: "logs", keep: !!flags.keep }),
+    ai: () => ({ cmd: "ai", n: a[0], full: !!flags.full }),
+  }[cmd];
+  if (!req) { console.error("Unknown command " + cmd + "\n\n" + HELP); process.exit(1); }
+  print(await post(Object.assign(req(), tabArg)));
+}
+
+main().catch((e) => { console.error(e.message); process.exit(1); });
