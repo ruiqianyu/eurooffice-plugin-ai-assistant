@@ -186,19 +186,20 @@
   }
 
   /*
-   * Keeps the assistant in front of the editor's own settings panels.
+   * Keeps the assistant showing while the user is working in it.
    * Once the user has opened a settings panel with its right-toolbar button
    * (shape settings, say), the editor prefers that panel and switches to it
    * on every selection or document update while such an object is selected,
    * even when a plugin panel is showing. Our own edits cause such updates, so
    * the panel would jump away the moment the user sends a request.
    *
-   * When the editor switches away from our panel by itself, switch back.
-   * A switch the user makes is respected: a click anywhere in the right menu
-   * (its buttons or a panel header) or a double-click on an object.
+   * Which panel shows follows the user's last action. If it was in the
+   * assistant (typing, Send, Keep/Undo) and the editor then switches away by
+   * itself, switch back. If it was in the editor (clicking an object, typing
+   * in the document, the right toolbar), the editor's choice stands.
    * Returns a function that removes the hooks.
    */
-  var USER_SWITCH_WINDOW_MS = 600;
+  var USER_INPUT_EVENTS = ["mousedown", "keydown", "touchstart"];
 
   function keepPanelInFront(guid) {
     var p, rm, btn;
@@ -211,31 +212,34 @@
     } catch (e) { return function () {}; }
     if (!btn || !rm.el) return function () {};
 
-    var userAt = 0;
-    function onUserInput(e) {
-      if (e.type === "dblclick" || rm.el.contains(e.target)) userAt = Date.now();
-    }
+    var lastActionInPanel = false;
+    function inPanel() { lastActionInPanel = true; }
+    function inEditor() { lastActionInPanel = false; }
     function restore() {
       try {
-        if (btn.pressed || rm.minimizedMode || !rm.GetActivePane()) return;
+        if (!lastActionInPanel || btn.pressed || rm.minimizedMode || !rm.GetActivePane()) return;
         rm.openPlugin(guid);
       } catch (e) { /* editor internals changed: leave the panel as it is */ }
     }
     function onToggle(b, pressed) {
-      if (!pressed && Date.now() - userAt > USER_SWITCH_WINDOW_MS) setTimeout(restore, 0);
+      if (!pressed && lastActionInPanel) setTimeout(restore, 0);
     }
 
     btn.on("toggle", onToggle);
-    p.document.addEventListener("mousedown", onUserInput, true);
-    p.document.addEventListener("dblclick", onUserInput, true);
+    USER_INPUT_EVENTS.forEach(function (type) {
+      document.addEventListener(type, inPanel, true);   // this panel's own frame
+      p.document.addEventListener(type, inEditor, true);  // the editor (events in our frame don't reach it)
+    });
     var removed = false;
     return function remove() {
       if (removed) return;
       removed = true;
       try {
         btn.off("toggle", onToggle);
-        p.document.removeEventListener("mousedown", onUserInput, true);
-        p.document.removeEventListener("dblclick", onUserInput, true);
+        USER_INPUT_EVENTS.forEach(function (type) {
+          document.removeEventListener(type, inPanel, true);
+          p.document.removeEventListener(type, inEditor, true);
+        });
       } catch (e) { /* the editor is already gone */ }
     };
   }
