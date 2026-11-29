@@ -91,10 +91,10 @@ The document server loads this file on top of its default configuration. Recreat
 (or restart its `docservice` process) to apply it. The plugin uses the model in
 `aiSettings.actions.eoaiAssistant`.
 
-The example also lists the plugin in `services.CoAuthoring.plugins.autostart`, so it starts with
-every document and its button stays in the right toolbar. On that automatic start the panel
-collapses itself; clicking the button expands or collapses it. Remove that entry if the plugin
-should only be available from the Plugins tab.
+Users open the assistant from the **Plugins** tab. While it runs, its button also sits in the
+right toolbar to collapse and expand the panel. Don't list the plugin in
+`services.CoAuthoring.plugins.autostart`: starting it with the document can leave a right-toolbar
+button with no panel behind it, and clicking that button crashes the editor (Euro-Office 9.3.7).
 
 The first time the panel opens it widens itself to 420 px (at most half the window), unless the
 user has already dragged the panel to a width of their own, which the editor remembers.

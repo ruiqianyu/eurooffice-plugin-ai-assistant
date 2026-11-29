@@ -316,13 +316,7 @@
     // "Ask before keeping changes" starts checked every time the panel opens.
     try { window.localStorage.removeItem("eoai.confirm"); } catch (e) { /* older versions remembered it */ }
     state.editorType = plugin.info.editorType;
-    var guid = plugin.info.guid || plugin.guid;
-    // An automatic start (autostart) only puts the button in the toolbar: collapse
-    // the panel, and let the wider width apply when the user opens it.
-    EOAI.editor.startedByAutostart(guid).then(function (auto) {
-      EOAI.editor.widenPanel(state.editorType, 420, !auto);
-      if (auto) EOAI.editor.collapsePanel(state.editorType, guid);
-    });
+    EOAI.editor.widenPanel(state.editorType, 420);
 
     try {
       var model = EOAI.llm.configure(plugin.info.aiPluginSettings, plugin.info.jwt);

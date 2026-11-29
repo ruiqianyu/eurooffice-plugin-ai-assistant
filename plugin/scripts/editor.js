@@ -165,7 +165,7 @@
   var WIDTH_KEY_PREFIX = { cell: "sse", word: "de", slide: "pe" };
   var EDITOR_MAX_PANEL_WIDTH = 596;  // the editor's own limit for the right panel
 
-  function widenPanel(editorType, width, applyNow) {
+  function widenPanel(editorType, width) {
     var prefix = WIDTH_KEY_PREFIX[editorType];
     if (!prefix) return;
     var key = prefix + "-rightmenu-width";
@@ -175,7 +175,6 @@
       var target = Math.min(width, Math.floor(p.innerWidth / 2), EDITOR_MAX_PANEL_WIDTH);
       if (target < 260) return;
       window.localStorage.setItem(key, String(target));
-      if (applyNow === false) return;
 
       var menu = p.document.getElementById("right-menu");
       if (menu && menu.offsetWidth < target && p.Common && p.Common.NotificationCenter) {
@@ -186,61 +185,9 @@
     } catch (e) { /* storage or parent unavailable: keep the editor's default */ }
   }
 
-  /*
-   * Autostart (services.CoAuthoring.plugins.autostart) keeps the plugin's
-   * button in the right toolbar but also opens the panel with every document.
-   * startedByAutostart() tells whether this run is that automatic start: the
-   * plugin is listed for autostart and this is its first start in this editor
-   * page (a later start is the user reopening it after closing it).
-   */
-  var APP_GLOBAL = { cell: "SSE", word: "DE", slide: "PE" };
-
-  function startedByAutostart(guid) {
-    var p;
-    try {
-      p = window.parent;
-      if (p.__eoaiStarted) return Promise.resolve(false);
-      p.__eoaiStarted = true;
-    } catch (e) { return Promise.resolve(false); }
-    // The editor reads the same file: /<server-version>/plugins.json.
-    if (typeof fetch !== "function") return Promise.resolve(false);
-    return fetch(new URL("../../plugins.json", window.location.href).href, { cache: "no-store" })
-      .then(function (res) { return res.json(); })
-      .then(function (json) { return (json.autostart || []).indexOf(guid) !== -1; })
-      .catch(function () { return false; });
-  }
-
-  /**
-   * Collapses the plugin's right-hand panel exactly as clicking its toolbar
-   * button does: the panel hides, the plugin keeps running, the button stays.
-   */
-  function collapsePanel(editorType, guid) {
-    return new Promise(function (resolve) {
-      var tries = 0;
-      (function attempt() {
-        var view = null, btn = null;
-        try {
-          var app = window.parent[APP_GLOBAL[editorType]];
-          var ctrl = app && app.getController && app.getController("RightMenu");
-          view = ctrl && ctrl.rightmenu;
-          btn = view && view.getPluginButton && view.getPluginButton(guid)[0];
-        } catch (e) { /* editor internals unavailable */ }
-        if (btn && btn.pressed) {
-          btn.toggle(false);
-          view.fireEvent("button:click", [btn]);
-          return resolve(true);
-        }
-        if (++tries >= 30) return resolve(false);  // the button may not be ready yet; give up after ~3 s
-        setTimeout(attempt, 100);
-      })();
-    });
-  }
-
   window.EOAI = window.EOAI || {};
   window.EOAI.editor = {
     widenPanel: widenPanel,
-    startedByAutostart: startedByAutostart,
-    collapsePanel: collapsePanel,
     readContext: readContext,
     applyScript: applyScript,
     beginChange: beginChange,
