@@ -232,6 +232,8 @@
     }
 
     btn.on("toggle", onToggle);
+    // The editor may already have switched away while the panel was loading.
+    setTimeout(restore, 0);
     USER_INPUT_EVENTS.forEach(function (type) {
       window.addEventListener(type, inPanel, true);  // this panel's own frame
       p.addEventListener(type, inEditor, true);      // the editor (events in our frame don't reach it)
