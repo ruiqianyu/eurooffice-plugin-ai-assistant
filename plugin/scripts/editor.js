@@ -196,7 +196,7 @@
    * Which panel shows follows the user's last action. If it was in the
    * assistant (typing, Send, Keep/Undo) and the editor then switches away by
    * itself, switch back. If it was in the editor (clicking an object, typing
-   * in the document, the right toolbar), the editor's choice stands.
+   * in the document, another right-toolbar button), the editor's choice stands.
    * Returns a function that removes the hooks.
    */
   // pointerdown: the slide canvas cancels it, so no mousedown follows a click there.
@@ -214,9 +214,13 @@
     } catch (e) { return function () {}; }
     if (!btn || !rm.el) return function () {};
 
-    var lastActionInPanel = false;
+    // Opening the assistant, or clicking its right-toolbar button, counts as choosing it.
+    var lastActionInPanel = true;
     function inPanel() { lastActionInPanel = true; }
-    function inEditor() { lastActionInPanel = false; }
+    function inEditor(e) {
+      var own = btn.cmpEl && btn.cmpEl[0];
+      lastActionInPanel = !!(own && e.target && own.contains(e.target));
+    }
     function restore() {
       try {
         if (!lastActionInPanel || btn.pressed || rm.minimizedMode || !rm.GetActivePane()) return;
