@@ -199,7 +199,9 @@
    * in the document, the right toolbar), the editor's choice stands.
    * Returns a function that removes the hooks.
    */
-  var USER_INPUT_EVENTS = ["mousedown", "keydown", "touchstart"];
+  // pointerdown: the slide canvas cancels it, so no mousedown follows a click there.
+  // Listened for on the windows in the capture phase, ahead of the editor's own handlers.
+  var USER_INPUT_EVENTS = ["pointerdown", "mousedown", "keydown", "touchstart"];
 
   function keepPanelInFront(guid) {
     var p, rm, btn;
@@ -227,8 +229,8 @@
 
     btn.on("toggle", onToggle);
     USER_INPUT_EVENTS.forEach(function (type) {
-      document.addEventListener(type, inPanel, true);   // this panel's own frame
-      p.document.addEventListener(type, inEditor, true);  // the editor (events in our frame don't reach it)
+      window.addEventListener(type, inPanel, true);  // this panel's own frame
+      p.addEventListener(type, inEditor, true);      // the editor (events in our frame don't reach it)
     });
     var removed = false;
     return function remove() {
@@ -237,8 +239,8 @@
       try {
         btn.off("toggle", onToggle);
         USER_INPUT_EVENTS.forEach(function (type) {
-          document.removeEventListener(type, inPanel, true);
-          p.document.removeEventListener(type, inEditor, true);
+          window.removeEventListener(type, inPanel, true);
+          p.removeEventListener(type, inEditor, true);
         });
       } catch (e) { /* the editor is already gone */ }
     };
