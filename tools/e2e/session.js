@@ -167,12 +167,15 @@ const AI_CAPTURE = `(() => {
 })();`;
 
 function recordAi(t, ev) {
+  // The fixed instructions are long and known; keep their start and the file context (the part that varies).
+  const shortSystem = (c) => { const i = c.indexOf("CURRENT FILE"); const ctx = i >= 0 ? c.slice(i) : "";
+    return c.slice(0, 200) + " … (" + (c.length - ctx.length) + " chars of instructions) …\n" + ctx; };
   let sent = null;
   try {
     const outer = JSON.parse(ev.reqBody || "{}");
     const inner = typeof outer.data === "string" ? JSON.parse(outer.data) : outer.data || outer;
     sent = { model: inner.model, max_tokens: inner.max_tokens, messages: (inner.messages || []).map((m) => ({
-      role: m.role, content: m.role === "system" ? String(m.content).slice(0, 300) + " … (" + String(m.content).length + " chars)" : m.content })) };
+      role: m.role, content: m.role === "system" ? shortSystem(String(m.content)) : m.content })) };
   } catch (e) { sent = { unparsed: true }; }
   const body = ev.text || "";
   let reply = "", reasoning = "", finish = null, usage = null;

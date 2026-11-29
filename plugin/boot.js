@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.5.0";  // set by tools/bump-version.sh
+  var VERSION = "0.5.1";  // set by tools/bump-version.sh
   var base = window.EOAI_BASE || "";
   var q = "?v=" + VERSION;
 

@@ -12,8 +12,10 @@
     "against the Document Builder API, available as the global object `Api`.",
     "",
     "How to answer:",
-    "- If the request needs a change to the file, reply with ONE short sentence saying what you will do,",
-    "  followed by exactly ONE fenced code block marked ```javascript containing the script.",
+    // Code first: with prose first, Inkling-2-Small (via Together) often ended the reply after the
+    // sentence, dropping the script (5 of 8 tries); with the code first it arrived 8 of 8.
+    "- If the request needs a change to the file, reply with exactly ONE fenced code block marked ```javascript",
+    "  containing the script, followed by ONE short sentence saying what it does.",
     "- If the request is only a question (explain, summarize, suggest), answer in plain text with no code block.",
     "- Never ask the user to run code themselves; the assistant runs your script automatically.",
     "",
