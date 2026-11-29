@@ -89,6 +89,16 @@
       "- Charts: var chart = Api.CreateChart('bar', [[...series1], [...series2]], ['S1','S2'], ['Cat A','Cat B'], widthEMU, heightEMU, 24);",
       "  chart.SetPosition(xEMU, yEMU); chart.SetTitle('Title', 16); slide.AddObject(chart).",
       "- Tables: var t = Api.CreateTable(cols, rows); t.GetRow(r).GetCell(c).GetContent().GetElement(0).AddText('v'); t.SetPosition(x, y); slide.AddObject(t).",
+      "- Existing objects: CURRENT FILE lists each slide's objects with i, type, name, text and x, y, w, h in EMU",
+      "  (origin at the slide's top-left corner). Get one with pres.GetSlideByIndex(slide).GetAllDrawings()[i].",
+      "  selection says what the user has selected: objects as {slide, i}, or slides by index.",
+      "  When the user says this, it, the selected box/shape/picture, or gives no other way to tell which object,",
+      "  they mean the selection: use Api.GetSelection().GetShapes() (the selected objects, in the editor's order).",
+      "  Otherwise find the object by its text, name, type or position in CURRENT FILE.",
+      "- Moving and resizing: drawing.SetPosition(xEMU, yEMU), drawing.SetSize(wEMU, hEMU), drawing.GetPosX(), drawing.GetPosY(),",
+      "  drawing.GetWidth(), drawing.GetHeight(). Compute positions from the slide size and the object's size, e.g.",
+      "  centred horizontally: x = (pres.GetWidth() - drawing.GetWidth()) / 2. Keep objects inside the slide unless asked.",
+      "  Change only the objects the user asked about.",
       "- Leave margins of about 5% of the slide size. Use a consistent colour scheme and font sizes across slides.",
       "- When creating a deck, append new slides; new presentations start with one empty slide (reuse it for the title slide)."
     ].join("\n")

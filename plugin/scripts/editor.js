@@ -12,6 +12,7 @@
   var MAX_ROWS = 120;
   var MAX_COLS = 30;
   var MAX_TEXT = 15000;
+  var MAX_SHAPE_TEXT = 300;
 
   // Each reader is source text evaluated inside the editor, where the
   // global `Api` is the Document Builder API. It must return a JSON string.
@@ -57,14 +58,28 @@
       "var p=Api.GetPresentation();var n=p.GetSlidesCount();out.slideCount=n;" +
       "try{out.currentSlide=p.GetCurSlideIndex();}catch(e){}" +
       "try{out.size={width:p.GetWidth(),height:p.GetHeight()};}catch(e){}" +
-      "var slides=[];" +
-      "for(var i=0;i<n&&i<40;i++){var s=p.GetSlideByIndex(i);var texts=[];" +
-      "var shapes=s.GetAllShapes?s.GetAllShapes():[];" +
-      "for(var j=0;j<shapes.length;j++){try{var c=shapes[j].GetDocContent();if(!c)continue;var t=[];" +
-      "for(var k=0;k<c.GetElementsCount();k++){var el=c.GetElement(k);if(el.GetText)t.push(el.GetText());}" +
-      "texts.push(t.join(' / '));}catch(x){}}" +
-      "slides.push({index:i,shapes:shapes.length,texts:texts});}" +
+      // Every object on each slide, in GetAllDrawings() order, with its
+      // position and size in EMU, so the model can find the one meant.
+      "var ids={},slides=[];" +
+      "for(var i=0;i<n&&i<40;i++){var s=p.GetSlideByIndex(i);var objs=[];" +
+      "var ds=s.GetAllDrawings?s.GetAllDrawings():[];" +
+      "for(var j=0;j<ds.length;j++){var d=ds[j],o={i:j};" +
+      "try{o.type=d.GetClassType();}catch(x){}" +
+      "try{o.name=d.GetName();}catch(x){}" +
+      "try{o.x=d.GetPosX();o.y=d.GetPosY();o.w=d.GetWidth();o.h=d.GetHeight();}catch(x){}" +
+      "try{var c=d.GetDocContent&&d.GetDocContent();if(c){var t=[];" +
+      "for(var k=0;k<c.GetElementsCount();k++){var el=c.GetElement(k);if(el.GetText)t.push(String(el.GetText()).trim());}" +
+      "o.text=t.join(' / ').slice(0," + MAX_SHAPE_TEXT + ");}}catch(x){}" +
+      "try{ids[d.GetInternalId()]={slide:i,i:j};}catch(x){}" +
+      "objs.push(o);}" +
+      "slides.push({index:i,objects:objs});}" +
       "out.slides=slides;" +
+      // What the user has selected: objects on the slide, or slides in the thumbnails.
+      "try{var sel=Api.GetSelection();var st=sel.GetType();out.selection={type:st};" +
+      "if(st==='shapes'||st==='text'){out.selection.objects=sel.GetShapes().map(function(d){" +
+      "return ids[d.GetInternalId()]||{name:d.GetName()};});}" +
+      "else if(st==='slides'){out.selection.slides=sel.GetSlides().map(function(s){return s.GetSlideIndex();});}" +
+      "}catch(e){}" +
       "}catch(e){out.error=String(e);}" +
       "return JSON.stringify(out);})()"
   };
