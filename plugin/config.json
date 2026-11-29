@@ -2,7 +2,7 @@
   "name": "AI Assistant",
   "nameLocale": {},
   "guid": "asc.{07354CA4-28FF-44B2-AC70-8E040074A0DE}",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "minVersion": "9.2.0",
   "baseUrl": "",
   "variations": [

@@ -110,9 +110,21 @@
    * Runs a model-written script body. Exceptions are caught inside the editor
    * and reported back so the model can correct itself.
    */
+  // Presentation editor fix-up, run before each script. ApiDrawing.SetPosition
+  // only writes a position the object stores itself, so on a placeholder that
+  // still inherits its position from the slide layout (an unmoved title or
+  // subtitle) it silently does nothing. SetSize first makes the object store
+  // its own geometry; calling it with the current size changes nothing else.
+  var SLIDE_FIXES =
+    "try{var P=Api.GetPresentation&&window.AscBuilder&&AscBuilder.ApiDrawing&&AscBuilder.ApiDrawing.prototype;" +
+    "if(P&&!P.__eoaiSetPosition){var setPos=P.SetPosition;" +
+    "P.SetPosition=function(x,y){try{var d=this.Drawing;" +
+    "if(d&&!(d.spPr&&d.spPr.xfrm))this.SetSize(this.GetWidth(),this.GetHeight());}catch(e){}" +
+    "return setPos.call(this,x,y);};P.__eoaiSetPosition=true;}}catch(e){}";
+
   function applyScript(script) {
     var wrapped =
-      "(function(){try{" +
+      "(function(){" + SLIDE_FIXES + "try{" +
       "(function(){\n" + script + "\n})();" +
       "return JSON.stringify({ok:true});" +
       "}catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e),stack:String(e&&e.stack||'').split('\\n').slice(0,3).join(' | ')});}" +
