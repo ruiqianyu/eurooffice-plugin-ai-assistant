@@ -115,8 +115,9 @@
   // still inherits its position from the slide layout (an unmoved title or
   // subtitle) it silently does nothing. SetSize first makes the object store
   // its own geometry; calling it with the current size changes nothing else.
+  // (Scripts run with a stand-in `window`, so use AscBuilder, not window.AscBuilder.)
   var SLIDE_FIXES =
-    "try{var P=Api.GetPresentation&&window.AscBuilder&&AscBuilder.ApiDrawing&&AscBuilder.ApiDrawing.prototype;" +
+    "try{var P=Api.GetPresentation&&typeof AscBuilder!=='undefined'&&AscBuilder.ApiDrawing&&AscBuilder.ApiDrawing.prototype;" +
     "if(P&&!P.__eoaiSetPosition){var setPos=P.SetPosition;" +
     "P.SetPosition=function(x,y){try{var d=this.Drawing;" +
     "if(d&&!(d.spPr&&d.spPr.xfrm))this.SetSize(this.GetWidth(),this.GetHeight());}catch(e){}" +
