@@ -284,9 +284,18 @@ async function pluginStop(t) {
   return { stopped: true };
 }
 
+// Closes the editor's "New feature" tips: they can cover the panel and swallow clicks.
+async function dismissTips(t) {
+  const f = await frame(t, "editor");
+  await f.evaluate(() => document.querySelectorAll(".asc-synchronizetip .btn-div").forEach((b) => {
+    if (b.offsetParent && /Got it/i.test(b.textContent)) b.click();
+  })).catch(() => {});
+}
+
 async function send(t, prompt, timeoutS) {
   if (!(await pluginState(t)) || (await pluginState(t)).loading) await pluginStart(t);
   const started = Date.now();
+  await dismissTips(t);
   await clickEl(t, "plugin", "#input");
   await t.page.keyboard.press("Control+A");
   await t.page.keyboard.press("Delete");
