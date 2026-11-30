@@ -185,26 +185,65 @@
     return runInEditor(reader, false).then(parse);
   }
 
+  /*
+   * Fix-ups for Document Builder quirks (Euro-Office 9.3.7), installed before
+   * each script. Sent as source text: runs inside the editor, where scripts
+   * see a stand-in `window`, so it uses AscBuilder rather than window.AscBuilder.
+   */
+  function builderFixes() {
+    if (typeof AscBuilder === "undefined") return;
+
+    // New text (a shape, table cell or blank document) always holds one empty
+    // paragraph, and RemoveAllElements() leaves one too. Push() appends after
+    // it, so pushed text started on the second line. When the content is just
+    // that empty paragraph, the first Push() replaces it.
+    function replaceBlankOnPush(proto) {
+      // Own property: ApiDocument inherits ApiDocumentContent's marker.
+      if (!proto || !proto.Push || Object.prototype.hasOwnProperty.call(proto, "__eoaiPush")) return;
+      var push = proto.Push;
+      proto.Push = function (element) {
+        var blank = false;
+        try {
+          var first = this.GetElementsCount() === 1 && this.GetElement(0);
+          blank = !!first && first.GetClassType() === "paragraph" && first.private_GetImpl().IsEmpty();
+        } catch (e) {}
+        var added = push.call(this, element);
+        if (added && blank) { try { this.RemoveElement(0); } catch (e) {} }
+        return added;
+      };
+      proto.__eoaiPush = true;
+    }
+    replaceBlankOnPush(AscBuilder.ApiDocumentContent && AscBuilder.ApiDocumentContent.prototype);
+    // The document editor's ApiDocument has its own copy of Push.
+    if (Api.GetDocument) { try { replaceBlankOnPush(Object.getPrototypeOf(Api.GetDocument())); } catch (e) {} }
+
+    // Presentations: ApiDrawing.SetPosition only writes a position the object
+    // stores itself, so on a placeholder that still inherits its position from
+    // the layout (an unmoved title or subtitle) it did nothing. SetSize first
+    // makes the object store its own geometry; with the current size it
+    // changes nothing else.
+    var D = Api.GetPresentation && AscBuilder.ApiDrawing && AscBuilder.ApiDrawing.prototype;
+    if (D && !D.__eoaiSetPosition) {
+      var setPosition = D.SetPosition;
+      D.SetPosition = function (x, y) {
+        try {
+          var d = this.Drawing;
+          if (d && !(d.spPr && d.spPr.xfrm)) this.SetSize(this.GetWidth(), this.GetHeight());
+        } catch (e) {}
+        return setPosition.call(this, x, y);
+      };
+      D.__eoaiSetPosition = true;
+    }
+  }
+  var BUILDER_FIXES = "try{(" + builderFixes.toString() + ")();}catch(e){}";
+
   /**
    * Runs a model-written script body. Exceptions are caught inside the editor
    * and reported back so the model can correct itself.
    */
-  // Presentation editor fix-up, run before each script. ApiDrawing.SetPosition
-  // only writes a position the object stores itself, so on a placeholder that
-  // still inherits its position from the slide layout (an unmoved title or
-  // subtitle) it silently does nothing. SetSize first makes the object store
-  // its own geometry; calling it with the current size changes nothing else.
-  // (Scripts run with a stand-in `window`, so use AscBuilder, not window.AscBuilder.)
-  var SLIDE_FIXES =
-    "try{var P=Api.GetPresentation&&typeof AscBuilder!=='undefined'&&AscBuilder.ApiDrawing&&AscBuilder.ApiDrawing.prototype;" +
-    "if(P&&!P.__eoaiSetPosition){var setPos=P.SetPosition;" +
-    "P.SetPosition=function(x,y){try{var d=this.Drawing;" +
-    "if(d&&!(d.spPr&&d.spPr.xfrm))this.SetSize(this.GetWidth(),this.GetHeight());}catch(e){}" +
-    "return setPos.call(this,x,y);};P.__eoaiSetPosition=true;}}catch(e){}";
-
   function applyScript(script) {
     var wrapped =
-      "(function(){" + SLIDE_FIXES + "try{" +
+      "(function(){" + BUILDER_FIXES + "try{" +
       "(function(){\n" + script + "\n})();" +
       "return JSON.stringify({ok:true});" +
       "}catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e),stack:String(e&&e.stack||'').split('\\n').slice(0,3).join(' | ')});}" +
