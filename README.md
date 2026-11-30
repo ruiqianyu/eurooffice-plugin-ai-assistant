@@ -74,6 +74,13 @@ to `local-production-linux.json` and fill in:
   The plugin appends `/chat/completions`.
 - `providers.llm.key`: the API key for that endpoint. The document server sends it as a Bearer token.
 - the model name, in both `models[].id` and `actions.eoaiAssistant.model`.
+- optionally `models[].reasoningEffort` (`"low"`, `"medium"` or `"high"`) for a reasoning model.
+  The plugin then sends it as `reasoning_effort`. Some models think for thousands of tokens by default,
+  which makes large requests slow or exhausts the reply budget. `"low"` is usually enough for writing
+  editor scripts. Leave it out for models that don't support it.
+- `timeout`: how long the document server waits for a reply. Slow models can stream for several
+  minutes on a large request. When the timeout cuts a reply off, Euro-Office 9.3.7 also restarts its
+  document service, so allow plenty of time (the example uses 15 minutes).
 
 The document server only forwards requests whose target starts with a configured provider URL.
 If the endpoint is on a private network (for example another container), the document server

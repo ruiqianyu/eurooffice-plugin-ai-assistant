@@ -53,7 +53,9 @@
       jwt: jwt,
       target: provider.url.replace(/\/+$/, "") + "/chat/completions",
       model: modelId,
-      modelName: (model && model.name) || modelId
+      modelName: (model && model.name) || modelId,
+      // Optional, for reasoning models: "low" | "medium" | "high". Sent only when set.
+      reasoningEffort: (model && model.reasoningEffort) || null
     };
     return { model: cfg.model, modelName: cfg.modelName };
   }
@@ -78,7 +80,7 @@
   }
 
   /** OpenAI-style server-sent events: `data: {chunk}` lines, ending with `data: [DONE]`. */
-  function readStream(res, handlers) {
+  function readStream(res, handlers, started) {
     var reader = res.body.getReader();
     var decoder = new TextDecoder();
     var buffer = "", content = "", reasoningChars = 0, finishReason = null, usage = null;
@@ -107,8 +109,19 @@
       if (choice.finish_reason) finishReason = choice.finish_reason;
     }
 
+    // A stream cut off midway rejects with a browser-specific message
+    // ("Error in input stream", "network error"); say what happened instead.
+    function cutOff(err) {
+      if (err && err.name === "AbortError") throw err;
+      var s = Math.round((Date.now() - started) / 1000);
+      var after = s >= 90 ? Math.round(s / 60) + " minutes" : s + " seconds";
+      throw new Error("The connection to the AI service was cut off after " + after +
+        (content ? ", before the reply was complete" : "") +
+        ". Try again" + (s >= 240 ? ", or split the request into smaller steps" : "") + ".");
+    }
+
     function pump() {
-      return reader.read().then(function (r) {
+      return reader.read().catch(cutOff).then(function (r) {
         if (r.done) {
           buffer += decoder.decode();
           if (buffer) handleLine(buffer);
@@ -131,6 +144,7 @@
   function chat(messages, handlers) {
     if (!cfg) return Promise.reject(new Error("AI is not configured."));
     handlers = handlers || {};
+    var started = Date.now();
     var payload = {
       model: cfg.model,
       messages: messages,
@@ -139,6 +153,7 @@
       max_tokens: 16000,
       stream: true
     };
+    if (cfg.reasoningEffort) payload.reasoning_effort = cfg.reasoningEffort;
     return fetch(cfg.proxy, {
       method: "POST",
       signal: handlers.signal,
@@ -151,7 +166,7 @@
       })
     }).then(function (res) {
       var type = res.headers.get("content-type") || "";
-      if (res.ok && res.body && type.indexOf("text/event-stream") !== -1) return readStream(res, handlers);
+      if (res.ok && res.body && type.indexOf("text/event-stream") !== -1) return readStream(res, handlers, started);
       return readJson(res, handlers);
     });
   }
