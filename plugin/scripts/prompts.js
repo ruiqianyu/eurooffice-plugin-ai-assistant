@@ -112,6 +112,8 @@
       "  for 24 pt (sizes in CURRENT FILE are in points). Slides are read from a distance: titles 36-54 pt, slide headings",
       "  28-40 pt, body text and bullets 18-28 pt, captions and footers at least 12 pt. Never put body text below 16 pt.",
       "  Make text boxes tall enough for their text at that size.",
+      "- Spacing inside a shape: shape.SetPaddings(leftEMU, topEMU, rightEMU, bottomEMU) and",
+      "  shape.SetVerticalTextAlign('top'|'center'|'bottom'). Don't add empty paragraphs for spacing.",
       "- Leave margins of about 5% of the slide size. Use a consistent colour scheme and font sizes across slides.",
       "- When creating a deck, append new slides; new presentations start with one empty slide (reuse it for the title slide)."
     ].join("\n")
