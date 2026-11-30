@@ -82,7 +82,10 @@
             var geom = d.GetGeometry && d.GetGeometry();
             var preset = geom && geom.GetPreset();
             if (preset) o.geometry = preset;
-            if (preset === "roundRect") o.cornerRadius = geom.GetAdjValue("adj");
+            // As a length in EMU (the adjust value is a share of the shorter side).
+            if (preset === "roundRect") {
+              o.cornerRadius = Math.round(Math.min(d.GetWidth(), d.GetHeight()) * geom.GetAdjValue("adj") / 100000);
+            }
           } catch (x) {}
           try { if (d.GetFill) o.fill = apiFill(d.GetFill()); } catch (x) {}
           // Vertical text alignment (the editor's "Vertical align"), from the
