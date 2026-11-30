@@ -8,6 +8,9 @@
 
   var MAX_HISTORY = 12;   // messages kept for follow-ups
   var MAX_FIXES = 2;      // automatic retries when a script fails or a reply is cut off
+  var MAX_SAVED_LINES = 200;  // transcript lines kept in the saved chat
+  var MAX_SAVED_CHATS = 20;   // files with a saved chat in this browser; the oldest go first
+  var CHAT_PREFIX = "eoai.chat.";
 
   // The release version, taken from this script's own "?v=" cache-busting query.
   var VERSION = (function () {
@@ -18,7 +21,7 @@
 
   var EOAI = window.EOAI;
   var plugin = null;  // window.Asc.plugin, set by attach() once the SDK has loaded
-  var state = { editorType: null, history: [], busy: false, ready: false, controller: null, modelLabel: "" };
+  var state = { editorType: null, history: [], transcript: [], chatKey: null, busy: false, ready: false, controller: null, modelLabel: "" };
   var el = {};
 
   function $(id) { return document.getElementById(id); }
@@ -82,7 +85,64 @@
   function addMessage(role, text) {
     var b = addBubble(role);
     b.set(text);
+    logLine(role, text);
     return b;
+  }
+
+  /*
+   * The current chat is saved in this browser (localStorage), one per file and
+   * user, so it survives a page reload. "New chat" deletes it. Saved: what the
+   * panel shows (transcript) and what the model is sent as follow-up context
+   * (history).
+   */
+
+  // A stable id for the open file. The document key changes whenever the file
+  // is saved, so prefer the file id in the Nextcloud connector's callback URL.
+  function chatKey() {
+    var info = plugin.info, file = null;
+    try {
+      var token = new URL(info.documentCallbackUrl).searchParams.get("doc");
+      var claims = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (claims.fileId) file = "file:" + claims.fileId;
+    } catch (e) { /* not the Nextcloud connector */ }
+    if (!file && info.documentId) file = "doc:" + info.documentId;
+    return file ? CHAT_PREFIX + (info.userId || "") + "|" + file : null;
+  }
+
+  function logLine(role, text) {
+    state.transcript.push({ role: role, text: text });
+    if (state.transcript.length > MAX_SAVED_LINES) state.transcript = state.transcript.slice(-MAX_SAVED_LINES);
+    saveChat();
+  }
+
+  function saveChat() {
+    if (!state.chatKey) return;
+    try {
+      var ls = window.localStorage;
+      if (!state.transcript.length) return ls.removeItem(state.chatKey);
+      ls.setItem(state.chatKey, JSON.stringify({ savedAt: Date.now(), history: state.history, transcript: state.transcript }));
+      // Keep saved chats for the most recent files only.
+      var saved = [];
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && k.indexOf(CHAT_PREFIX) === 0) {
+          var at = 0;
+          try { at = JSON.parse(ls.getItem(k)).savedAt || 0; } catch (e) {}
+          saved.push({ key: k, at: at });
+        }
+      }
+      saved.sort(function (a, b) { return b.at - a.at; });
+      saved.slice(MAX_SAVED_CHATS).forEach(function (c) { ls.removeItem(c.key); });
+    } catch (e) { /* storage full or blocked: the chat just isn't kept */ }
+  }
+
+  function restoreChat() {
+    var saved = null;
+    try { saved = state.chatKey && JSON.parse(window.localStorage.getItem(state.chatKey)); } catch (e) {}
+    if (!saved || !saved.transcript) return;
+    state.history = (saved.history || []).slice(-MAX_HISTORY);
+    state.transcript = saved.transcript.slice(-MAX_SAVED_LINES);
+    state.transcript.forEach(function (line) { addBubble(line.role).set(line.text); });
   }
 
   /**
@@ -105,6 +165,7 @@
   function remember(role, content) {
     state.history.push({ role: role, content: content });
     if (state.history.length > MAX_HISTORY) state.history = state.history.slice(-MAX_HISTORY);
+    saveChat();
   }
 
   /** Reads the file, asks the model and streams the reply into a new bubble. */
@@ -224,7 +285,9 @@
     remember("assistant", reply.content);
     var parts = splitReply(reply.content);
     var code = parts.code ? parts.code.trim() : "";
-    bubble.set(parts.text || (code ? "Making the change…" : "(empty reply)"), null, null);
+    var shown = parts.text || (code ? "Making the change…" : "(empty reply)");
+    bubble.set(shown, null, null);
+    logLine("assistant", shown);
     if (!code) return Promise.resolve();
 
     // Run the script inside a change group: one undo step if kept, a full rollback otherwise.
@@ -316,6 +379,8 @@
     // "Ask before keeping changes" starts checked every time the panel opens.
     try { window.localStorage.removeItem("eoai.confirm"); } catch (e) { /* older versions remembered it */ }
     state.editorType = plugin.info.editorType;
+    state.chatKey = chatKey();
+    restoreChat();
     EOAI.editor.widenPanel(state.editorType, 420);
 
     try {
@@ -324,7 +389,7 @@
       state.modelLabel = "Model: " + model.modelName + (VERSION ? " · v" + VERSION : "");
       setStatus(state.modelLabel);
     } catch (e) {
-      addMessage("error", e.message);
+      addBubble("error").set(e.message);  // not saved: it is shown again on every load
     }
     setBusy(false);
 
@@ -335,6 +400,8 @@
     el.clear.onclick = function () {
       if (state.busy) return;
       state.history = [];
+      state.transcript = [];
+      saveChat();  // an empty chat deletes the saved one
       var nodes = el.messages.querySelectorAll(".msg:not(#welcome)");
       for (var i = 0; i < nodes.length; i++) nodes[i].remove();
       setStatus(state.modelLabel);
