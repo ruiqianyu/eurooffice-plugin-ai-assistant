@@ -77,6 +77,13 @@
           try { o.type = d.GetClassType(); } catch (x) {}
           try { o.name = d.GetName(); } catch (x) {}
           try { o.x = d.GetPosX(); o.y = d.GetPosY(); o.w = d.GetWidth(); o.h = d.GetHeight(); } catch (x) {}
+          // Preset shape (rect, roundRect, ellipse...) and a roundRect's corner radius.
+          try {
+            var geom = d.GetGeometry && d.GetGeometry();
+            var preset = geom && geom.GetPreset();
+            if (preset) o.geometry = preset;
+            if (preset === "roundRect") o.cornerRadius = geom.GetAdjValue("adj");
+          } catch (x) {}
           try { if (d.GetFill) o.fill = apiFill(d.GetFill()); } catch (x) {}
           // Vertical text alignment (the editor's "Vertical align"), from the
           // body properties as shown, inherited layout values included.
