@@ -14,6 +14,115 @@
   var MAX_TEXT = 15000;
   var MAX_SHAPE_TEXT = 300;
 
+  /**
+   * Presentation reader. Runs inside the editor (it is sent as source text, so
+   * it can only use its argument and the editor's globals). Lists every object
+   * on each slide in GetAllDrawings() order with its position and size in EMU,
+   * colours and text, plus what the user has selected, so the model can find
+   * the object meant and keep or change its look.
+   */
+  function readSlides(maxShapeText) {
+    function hex(rgba) {
+      return rgba ? "#" + [rgba.R, rgba.G, rgba.B].map(function (v) { return (256 | v).toString(16).slice(1); }).join("") : null;
+    }
+    // A fill as "#rrggbb" or {gradient: [...]}; theme colours are resolved
+    // with `theme` ({theme, map}) when given (shape fills come back resolved).
+    function fillColor(uni, theme) {
+      var f = uni && uni.fill;
+      if (!f) return null;
+      try { if (theme) uni.check(theme.theme, theme.map); } catch (e) {}
+      if (f.color) return hex(f.color.RGBA);
+      if (f.colors) return { gradient: f.colors.map(function (g) { return hex(g.color && g.color.RGBA); }) };
+      return null;
+    }
+    function apiFill(apiFill, drawing) {
+      if (!apiFill) return null;
+      var type = apiFill.GetType();
+      if (type === "nofill") return "none";
+      return fillColor(apiFill.UniFill, drawing) || type;
+    }
+    // Look of the first run with text: the colour as shown (inherited theme
+    // colours included), size in points, bold.
+    function textLook(content, theme) {
+      for (var k = 0; k < content.GetElementsCount(); k++) {
+        var para = content.GetElement(k);
+        if (!para.GetElementsCount) continue;
+        for (var r = 0; r < para.GetElementsCount(); r++) {
+          var run = para.GetElement(r);
+          if (!run.GetText || !run.GetText() || !run.Run) continue;
+          var pr = run.Run.Get_CompiledPr(false), look = { size: pr.FontSize };
+          if (pr.Bold) look.bold = true;
+          var c = pr.Unifill ? fillColor(pr.Unifill, theme) : null;
+          if (!c && pr.Color) c = hex({ R: pr.Color.r, G: pr.Color.g, B: pr.Color.b });
+          if (c) look.color = c;
+          return look;
+        }
+      }
+      return null;
+    }
+
+    var out = {};
+    try {
+      var p = Api.GetPresentation(), n = p.GetSlidesCount();
+      out.slideCount = n;
+      try { out.currentSlide = p.GetCurSlideIndex(); } catch (e) {}
+      try { out.size = { width: p.GetWidth(), height: p.GetHeight() }; } catch (e) {}
+      var ids = {}, slides = [];
+      for (var i = 0; i < n && i < 40; i++) {
+        var s = p.GetSlideByIndex(i), objs = [], slide = { index: i };
+        var ds = s.GetAllDrawings ? s.GetAllDrawings() : [];
+        for (var j = 0; j < ds.length; j++) {
+          var d = ds[j], o = { i: j }, theme = null;
+          try { theme = { theme: d.Drawing.Get_Theme(), map: d.Drawing.Get_ColorMap() }; } catch (x) {}
+          try { o.type = d.GetClassType(); } catch (x) {}
+          try { o.name = d.GetName(); } catch (x) {}
+          try { o.x = d.GetPosX(); o.y = d.GetPosY(); o.w = d.GetWidth(); o.h = d.GetHeight(); } catch (x) {}
+          try { if (d.GetFill) o.fill = apiFill(d.GetFill()); } catch (x) {}
+          try {
+            var line = d.GetLine && d.GetLine();
+            var lineFill = line && apiFill(line.GetFill());
+            if (lineFill && lineFill !== "none" && line.Ln && line.Ln.w) o.line = { color: lineFill, width: line.Ln.w };
+            else if (d.GetLine) o.line = "none";
+          } catch (x) {}
+          try {
+            var c = d.GetDocContent && d.GetDocContent();
+            if (c) {
+              var t = [];
+              for (var k = 0; k < c.GetElementsCount(); k++) {
+                var el = c.GetElement(k);
+                if (el.GetText) t.push(String(el.GetText()).trim());
+              }
+              o.text = t.join(" / ").slice(0, maxShapeText);
+              var look = textLook(c, theme);
+              if (look) o.textStyle = look;
+            }
+          } catch (x) {}
+          try { ids[d.GetInternalId()] = { slide: i, i: j }; } catch (x) {}
+          objs.push(o);
+        }
+        try {
+          var bg = s.Slide.cSld.Bg;
+          var bgFill = bg && bg.bgPr && fillColor(bg.bgPr.Fill, { theme: s.Slide.getTheme(), map: s.Slide.getColorMap() });
+          if (bgFill) slide.background = bgFill;
+        } catch (x) {}
+        slide.objects = objs;
+        slides.push(slide);
+      }
+      out.slides = slides;
+      // What the user has selected: objects on the slide, or slides in the thumbnails.
+      try {
+        var sel = Api.GetSelection(), st = sel.GetType();
+        out.selection = { type: st };
+        if (st === "shapes" || st === "text") {
+          out.selection.objects = sel.GetShapes().map(function (d) { return ids[d.GetInternalId()] || { name: d.GetName() }; });
+        } else if (st === "slides") {
+          out.selection.slides = sel.GetSlides().map(function (s) { return s.GetSlideIndex(); });
+        }
+      } catch (e) {}
+    } catch (e) { out.error = String(e); }
+    return JSON.stringify(out);
+  }
+
   // Each reader is source text evaluated inside the editor, where the
   // global `Api` is the Document Builder API. It must return a JSON string.
   var READERS = {
@@ -51,37 +160,7 @@
       "}catch(e){out.error=String(e);}" +
       "return JSON.stringify(out);})()",
 
-    slide:
-      "(function(){" +
-      "var out={};" +
-      "try{" +
-      "var p=Api.GetPresentation();var n=p.GetSlidesCount();out.slideCount=n;" +
-      "try{out.currentSlide=p.GetCurSlideIndex();}catch(e){}" +
-      "try{out.size={width:p.GetWidth(),height:p.GetHeight()};}catch(e){}" +
-      // Every object on each slide, in GetAllDrawings() order, with its
-      // position and size in EMU, so the model can find the one meant.
-      "var ids={},slides=[];" +
-      "for(var i=0;i<n&&i<40;i++){var s=p.GetSlideByIndex(i);var objs=[];" +
-      "var ds=s.GetAllDrawings?s.GetAllDrawings():[];" +
-      "for(var j=0;j<ds.length;j++){var d=ds[j],o={i:j};" +
-      "try{o.type=d.GetClassType();}catch(x){}" +
-      "try{o.name=d.GetName();}catch(x){}" +
-      "try{o.x=d.GetPosX();o.y=d.GetPosY();o.w=d.GetWidth();o.h=d.GetHeight();}catch(x){}" +
-      "try{var c=d.GetDocContent&&d.GetDocContent();if(c){var t=[];" +
-      "for(var k=0;k<c.GetElementsCount();k++){var el=c.GetElement(k);if(el.GetText)t.push(String(el.GetText()).trim());}" +
-      "o.text=t.join(' / ').slice(0," + MAX_SHAPE_TEXT + ");}}catch(x){}" +
-      "try{ids[d.GetInternalId()]={slide:i,i:j};}catch(x){}" +
-      "objs.push(o);}" +
-      "slides.push({index:i,objects:objs});}" +
-      "out.slides=slides;" +
-      // What the user has selected: objects on the slide, or slides in the thumbnails.
-      "try{var sel=Api.GetSelection();var st=sel.GetType();out.selection={type:st};" +
-      "if(st==='shapes'||st==='text'){out.selection.objects=sel.GetShapes().map(function(d){" +
-      "return ids[d.GetInternalId()]||{name:d.GetName()};});}" +
-      "else if(st==='slides'){out.selection.slides=sel.GetSlides().map(function(s){return s.GetSlideIndex();});}" +
-      "}catch(e){}" +
-      "}catch(e){out.error=String(e);}" +
-      "return JSON.stringify(out);})()"
+    slide: "(" + readSlides.toString() + ")(" + MAX_SHAPE_TEXT + ")"
   };
 
   function runInEditor(code, recalculate) {
