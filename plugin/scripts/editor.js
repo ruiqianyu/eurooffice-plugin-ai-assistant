@@ -72,12 +72,19 @@
         var s = p.GetSlideByIndex(i), objs = [], slide = { index: i };
         var ds = s.GetAllDrawings ? s.GetAllDrawings() : [];
         for (var j = 0; j < ds.length; j++) {
-          var d = ds[j], o = { i: j }, theme = null;
+          var d = ds[j], o = { i: j }, theme = null, raw = d.Drawing;
           try { theme = { theme: d.Drawing.Get_Theme(), map: d.Drawing.Get_ColorMap() }; } catch (x) {}
           try { o.type = d.GetClassType(); } catch (x) {}
           try { o.name = d.GetName(); } catch (x) {}
           try { o.x = d.GetPosX(); o.y = d.GetPosY(); o.w = d.GetWidth(); o.h = d.GetHeight(); } catch (x) {}
           try { if (d.GetFill) o.fill = apiFill(d.GetFill()); } catch (x) {}
+          // Vertical text alignment (the editor's "Vertical align"), from the
+          // body properties as shown, inherited layout values included.
+          try {
+            var bodyPr = d.GetDocContent && raw && raw.getBodyPr && raw.getBodyPr();
+            var anchor = bodyPr && { 0: "bottom", 1: "center", 2: "distributed", 3: "justified", 4: "top" }[bodyPr.anchor];
+            if (anchor) o.valign = anchor;
+          } catch (x) {}
           try {
             var line = d.GetLine && d.GetLine();
             var lineFill = line && apiFill(line.GetFill());

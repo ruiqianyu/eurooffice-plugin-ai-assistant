@@ -95,7 +95,8 @@
       "- Tables: var t = Api.CreateTable(cols, rows); t.GetRow(r).GetCell(c).GetContent().GetElement(0).AddText('v'); t.SetPosition(x, y); slide.AddObject(t).",
       "- Existing objects: CURRENT FILE lists each slide's objects with i, type, name, text and x, y, w, h in EMU",
       "  (origin at the slide's top-left corner), and their look: fill (\"#rrggbb\", \"none\" or {gradient: [colours]}),",
-      "  line ({color, width in EMU} or \"none\"), textStyle (colour, size in points, bold) and each slide's background.",
+      "  line ({color, width in EMU} or \"none\"), textStyle (colour, size in points, bold), valign (vertical text",
+      "  alignment: top, center or bottom) and each slide's background.",
       "  Get one with pres.GetSlideByIndex(slide).GetAllDrawings()[i].",
       "- Restyling: shape.SetFill(Api.CreateSolidFill(Api.CreateRGBColor(r,g,b))), shape.SetLine(Api.CreateStroke(widthEMU, fill)),",
       "  text colour: var paras = shape.GetDocContent().GetAllParagraphs(); then for each paragraph para.SetColor(r, g, b)",
@@ -112,8 +113,9 @@
       "  for 24 pt (sizes in CURRENT FILE are in points). Slides are read from a distance: titles 36-54 pt, slide headings",
       "  28-40 pt, body text and bullets 18-28 pt, captions and footers at least 12 pt. Never put body text below 16 pt.",
       "  Make text boxes tall enough for their text at that size.",
-      "- Spacing inside a shape: shape.SetPaddings(leftEMU, topEMU, rightEMU, bottomEMU) and",
-      "  shape.SetVerticalTextAlign('top'|'center'|'bottom'). Don't add empty paragraphs for spacing.",
+      "- Text position inside a shape: shape.SetVerticalTextAlign('top'|'center'|'bottom') is the editor's Vertical align",
+      "  (e.g. 'center' = Align text to the middle); paragraph.SetJc('left'|'center'|'right') aligns each line horizontally;",
+      "  shape.SetPaddings(leftEMU, topEMU, rightEMU, bottomEMU) sets the inner margins. Don't add empty paragraphs for spacing.",
       "- Leave margins of about 5% of the slide size. Use a consistent colour scheme and font sizes across slides.",
       "- When creating a deck, append new slides; new presentations start with one empty slide (reuse it for the title slide)."
     ].join("\n")
